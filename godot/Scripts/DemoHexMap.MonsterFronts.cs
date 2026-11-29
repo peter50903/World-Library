@@ -60,6 +60,58 @@ public partial class DemoHexMap
         _tripMoves.Clear();
     }
 
+    /// <summary>第 08-67 章：行軍路線的畫面座標（陸路沿路線格、切圓兩次；隔海是坐船的直線）。</summary>
+    private (List<Vector2> Points, bool BySea) MarchScreen(Vector2 start, float radius, DemoCellRef from, DemoCellRef to)
+    {
+        var (route, bySea) = DemoMonsters.MarchRoute(World!, from, to);
+        var points = route.Select(c => ScreenOf(start, radius, c)).ToList();
+        if (points.Count < 2)
+            points = new List<Vector2> { ScreenOf(start, radius, from), ScreenOf(start, radius, to) };
+        for (var pass = 0; pass < 2 && points.Count > 2; pass++)
+        {
+            var smooth = new List<Vector2> { points[0] };
+            for (var i = 0; i + 1 < points.Count; i++)
+            {
+                smooth.Add(points[i].Lerp(points[i + 1], 0.25f));
+                smooth.Add(points[i].Lerp(points[i + 1], 0.75f));
+            }
+            smooth.Add(points[^1]);
+            points = smooth;
+        }
+        return (points, bySea);
+    }
+
+    /// <summary>第 08-67 章：沿折線走到 <paramref name="t"/>（0～1，依長度）的位置與所在的段。</summary>
+    private static (Vector2 At, int Index) Along(IReadOnlyList<Vector2> points, float t)
+    {
+        var total = 0f;
+        for (var i = 0; i + 1 < points.Count; i++)
+            total += points[i].DistanceTo(points[i + 1]);
+        var goal = Math.Clamp(t, 0f, 1f) * total;
+        for (var i = 0; i + 1 < points.Count; i++)
+        {
+            var step = points[i].DistanceTo(points[i + 1]);
+            if (goal <= step || i + 2 == points.Count)
+                return (points[i].Lerp(points[i + 1], step <= 0f ? 1f : Math.Clamp(goal / step, 0f, 1f)), i);
+            goal -= step;
+        }
+        return (points[0], 0);
+    }
+
+    /// <summary>第 08-67 章：從棋子所在處到終點前一點的剩下的路（終點留一點空，不壓到目標的徽章）。</summary>
+    private static List<Vector2> Remaining(IReadOnlyList<Vector2> points, Vector2 at, int index, float radius)
+    {
+        var rest = new List<Vector2> { at };
+        rest.AddRange(points.Skip(index + 1));
+        if (rest.Count >= 2)
+        {
+            var end = rest[^1];
+            var back = (rest[^2] - end).Normalized();
+            rest[^1] = end + back * Math.Min(radius * 0.7f, end.DistanceTo(rest[^2]) * 0.5f);
+        }
+        return rest;
+    }
+
     /// <summary>層數格：攻下（打過）的層填滿遠征軍的顏色。</summary>
     private void DrawLayerPips(Vector2 center, int layers, int done)
     {
@@ -98,10 +150,14 @@ public partial class DemoHexMap
                     _animatedOnScreen = true;
                     if (CurrentWeek < exp.ArriveWeek)
                     {
-                        var at = from.Lerp(lair, TripProgress((nest.CellId, false), exp.Progress(CurrentWeek)));
-                        var stop = at.DistanceTo(lair) > radius ? lair + (at - lair).Normalized() * radius * 0.7f : lair;
-                        DrawMarchPath(new[] { at, stop }, TempExpeditionColor, seconds, 1f, true);
-                        DrawArmyToken(font, at, TempExpeditionColor, 0, TokenKind.Army);
+                        // 第 08-67 章：沿行軍路線走（陸路照路線格、隔海坐船）。
+                        var (path, bySea) = MarchScreen(start, radius, new DemoCellRef(home.Column, home.Row), nest.Dungeon.Cell);
+                        var (at, index) = Along(path, TripProgress((nest.CellId, false), exp.Progress(CurrentWeek)));
+                        DrawMarchPath(Remaining(path, at, index, radius), TempExpeditionColor, seconds, 1f, true);
+                        if (bySea)
+                            DrawShip(at, TempExpeditionColor, path[Math.Min(index + 1, path.Count - 1)].X < at.X);
+                        else
+                            DrawArmyToken(font, at, TempExpeditionColor, 0, TokenKind.Army);
                         AddFrontHit(at, TempTokenHeight, nest);
                         DrawTag(font, at + new Vector2(0f, -TempTokenHeight - 8f), $"遠征{nest.Dungeon.Name}・還要 {exp.ArriveWeek - CurrentWeek} 週", TempExpeditionColor);
                     }
@@ -109,7 +165,8 @@ public partial class DemoHexMap
                     {
                         var layers = nest.Dungeon.Layers;
                         var done = Math.Clamp(CurrentWeek - exp.ArriveWeek + 1, 1, layers);
-                        DrawMarchPath(new[] { from, lair }, TempExpeditionColor, seconds, 0.35f, false); // 補給線（淡）
+                        DrawMarchPath(MarchScreen(start, radius, new DemoCellRef(home.Column, home.Row), nest.Dungeon.Cell).Points,
+                            TempExpeditionColor, seconds, 0.35f, false); // 補給線（淡）；第 08-67 章沿行軍路線
                         DrawArmyToken(font, lair + new Vector2(-Math.Max(16f, radius * 0.9f), 8f), TempExpeditionColor, 0, TokenKind.Army);
                         AddFrontHit(lair + new Vector2(-Math.Max(16f, radius * 0.9f), 8f), TempTokenHeight, nest);
                         var top = lair - new Vector2(0f, Math.Max(26f, radius * 1.3f));
@@ -124,9 +181,10 @@ public partial class DemoHexMap
                 if (!view.HasPoint(to) && !view.HasPoint(lair))
                     continue;
                 _animatedOnScreen = true;
-                var at = lair.Lerp(to, TripProgress((nest.CellId, true), wave.Progress(CurrentWeek)));
-                var stop = at.DistanceTo(to) > radius ? to + (at - to).Normalized() * radius * 0.7f : to;
-                DrawMarchPath(new[] { at, stop }, TempSwarmColor, seconds, 1f, true);
+                // 第 08-67 章：陸上的獸潮沿陸路走（不穿過海）；海怪走海路（直線）。
+                var (path, _) = MarchScreen(start, radius, nest.Dungeon.Cell, new DemoCellRef(prey.Column, prey.Row));
+                var (at, index) = Along(path, TripProgress((nest.CellId, true), wave.Progress(CurrentWeek)));
+                DrawMarchPath(Remaining(path, at, index, radius), TempSwarmColor, seconds, 1f, true);
                 DrawArmyToken(font, at, TempSwarmColor, nest.Monsters, TokenKind.Swarm, 1.2f);
                 AddFrontHit(at, TempTokenHeight * 1.2f, nest);
                 DrawTag(font, at + new Vector2(0f, -TempTokenHeight * 1.2f - 8f), $"{(nest.AtSea ? "海怪潮" : "獸潮")}→{prey.Name}・還要 {Math.Max(1, wave.ArriveWeek - CurrentWeek)} 週", TempSwarmColor);
