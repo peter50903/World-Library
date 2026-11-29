@@ -50,6 +50,15 @@ public partial class ObserverRoot
         return label;
     }
 
+    /// <summary>第 08-81 章：不換行的短字（放在橫排、小章裡；會換行的字在橫排裡會被擠成一字一行）。</summary>
+    private static Label WarText(string text, int size, Color color)
+    {
+        var label = new Label { Text = text, VerticalAlignment = VerticalAlignment.Center };
+        label.AddThemeFontSizeOverride("font_size", size);
+        label.AddThemeColorOverride("font_color", color);
+        return label;
+    }
+
     private void RefreshWarWindow()
     {
         _warWeek = _world.LatestWeek?.Week;
@@ -70,57 +79,99 @@ public partial class ObserverRoot
             _warPage.AddChild(new HSeparator());
             _warPage.AddChild(WarLabel("最近結束的戰爭", 18, TempWarInk));
             foreach (var r in ended)
-                _warPage.AddChild(WarLabel($"第 {WarYear(r.StartWeek)}～{WarYear(r.EndWeek)} 年｜{r.EndText}。"
-                    + DemoWarReports.Story(r, SiteName), 14));
+                _warPage.AddChild(EndedWarRow(r)); // 第 08-81 章
         }
     }
 
+    /// <summary>
+    /// 第 08-81 章（使用者 2026-11-29：這一頁太醜了，都是文字，需要更多視覺化圖像化的表達；提案後「你直接做」）：每場戰爭一張卡片（參考 CK3 的戰爭視窗）——
+    /// ① 對峙標頭：左右雙方紋章（框是勢力色），中間雙方名字與小章（戰爭種類、目標、第幾週）；② 戰爭分數量尺與各項來源的圖示小籤；
+    /// ③ 兵力對比長條（死傷畫暗紅）；④ 戰程時間軸；⑤ 會戰與圍城小卡（圖示、地點、雙方死傷條、結果章）；⑥ 在地圖上看。
+    /// </summary>
     private void AddWarBlock(Container parent, DemoWar w, DemoWarReport? report, int week)
     {
         var front = _hexMap.WarFronts.FirstOrDefault(f => f.Key == w.AttackerId);
         var attackerColor = _hexMap.PoliticalRealmColor(_hexMap.Territory.RealmOf(w.AttackerId));
         var defenderColor = _hexMap.PoliticalRealmColor(_hexMap.Territory.RealmOf(w.TargetId));
-        var block = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        block.AddThemeConstantOverride("separation", 4);
-        parent.AddChild(block);
-        block.AddChild(WarLabel($"⚔ {SiteName(w.AttackerId)} 對 {SiteName(w.DefenderId)}：征服戰爭", 19, TempWarInk));
-        block.AddChild(WarLabel($"宣戰：第 {WarYear(w.StartWeek)} 年（已打 {Math.Max(0, week - w.StartWeek)} 週）｜目標：{(w.WholeRealm ? $"整個{SiteName(w.DefenderId)}" : SiteName(w.TargetId))}"
-            + (w.Cause.Length > 0 ? $"｜{w.Cause}" : "")));
-        if (front is not null)
-            block.AddChild(WarLabel($"兵力：攻方 {front.AttackerArmy}、守方 {front.DefenderArmy}｜死傷：攻方 {w.AttackerLosses}、守方 {w.DefenderLosses}"));
-        var status = _world.WarStatus(w);
-        block.AddChild(WarLabel("戰況：" + (status.Stage switch
+        var card = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        card.AddThemeStyleboxOverride("panel", ArtAssets.Track(new StyleBoxFlat
         {
-            DemoWarStage.Marching => $"大軍行軍中，還要 {status.MarchLeft} 週到{SiteName(w.TargetId)}城下",
-            DemoWarStage.Besieging => $"圍攻{SiteName(status.Besieged)}（{status.SiegeDone}/{status.SiegeNeed} 週）" + (w.Holdings.Count > 0 ? $"，已再佔 {w.Holdings.Count} 座" : ""),
-            _ => $"已攻陷{SiteName(w.TargetId)}，佔領 {1 + w.Holdings.Count} 座，等待議和"
-        })));
-        // 戰爭分數條（中間＝0，攻方色往右＝攻方佔上風）與分項。
+            BgColor = new Color(0.98f, 0.94f, 0.84f, 0.75f), BorderColor = new Color(0.55f, 0.42f, 0.25f),
+            BorderWidthLeft = 1, BorderWidthRight = 1, BorderWidthTop = 1, BorderWidthBottom = 1,
+            CornerRadiusTopLeft = 5, CornerRadiusTopRight = 5, CornerRadiusBottomLeft = 5, CornerRadiusBottomRight = 5,
+            ContentMarginLeft = 10, ContentMarginRight = 10, ContentMarginTop = 8, ContentMarginBottom = 8
+        }));
+        parent.AddChild(card);
+        var block = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        block.AddThemeConstantOverride("separation", 6);
+        card.AddChild(block);
+
+        // ① 對峙標頭。
+        var header = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        header.AddThemeConstantOverride("separation", 10);
+        header.AddChild(WarShield(w.AttackerId, attackerColor));
+        var middle = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        middle.AddThemeConstantOverride("separation", 4);
+        var names = WarLabel($"{SiteName(w.AttackerId)}　⚔　{SiteName(w.DefenderId)}", 20, TempWarInk);
+        names.HorizontalAlignment = HorizontalAlignment.Center;
+        middle.AddChild(names);
+        var chips = new HFlowContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, Alignment = FlowContainer.AlignmentMode.Center };
+        chips.AddThemeConstantOverride("h_separation", 4);
+        var holy = w.Cause.Contains("聖戰", StringComparison.Ordinal);
+        chips.AddChild(Chip(holy ? "ic_stat_16" : "b11_sym_battle", holy ? "聖戰" : "征服戰爭", w.Cause.Length > 0 ? w.Cause : "征服戰爭", false));
+        chips.AddChild(Chip("ic_stat_36", "目標：" + (w.WholeRealm ? $"整個{SiteName(w.DefenderId)}" : SiteName(w.TargetId)), "戰爭目標", false));
+        chips.AddChild(Chip("ic_stat_35", $"第 {WarYear(w.StartWeek)} 年宣戰・已打 {Math.Max(0, week - w.StartWeek)} 週", "宣戰時間", false));
+        middle.AddChild(chips);
+        header.AddChild(middle);
+        header.AddChild(WarShield(w.DefenderId, defenderColor));
+        block.AddChild(header);
+
+        // ② 戰爭分數量尺與來源。
         var score = DemoRealms.WarScore(w, week);
-        var bar = new HBoxContainer { CustomMinimumSize = new Vector2(0, 14), SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        bar.AddThemeConstantOverride("separation", 0);
-        var share = Math.Clamp(0.5f + score / 200f, 0.02f, 0.98f);
-        bar.AddChild(new ColorRect { Color = attackerColor, SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsStretchRatio = share });
-        bar.AddChild(new ColorRect { Color = new Color(1f, 1f, 1f, 0.8f), CustomMinimumSize = new Vector2(2, 0) });
-        bar.AddChild(new ColorRect { Color = defenderColor, SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsStretchRatio = 1f - share });
-        block.AddChild(bar);
-        var (battle, occupy, time, holdings) = DemoRealms.WarScoreParts(w, week);
         static string Signed(int v) => v > 0 ? $"+{v}" : v.ToString(CultureInfo.InvariantCulture);
-        block.AddChild(WarLabel($"戰爭分數 {Signed(score)}＝會戰 {Signed(battle)}、攻陷目標 {Signed(occupy)}、佔領時間 {Signed(time)}、又佔 {w.Holdings.Count} 座 {Signed(holdings)}"
-            + $"（滿 {DemoRealms.TempWinScore} 征服；打滿兩年 {DemoRealms.TempTermsScore} 以上議和割讓，{DemoRealms.TempLoseScore} 以下敗退）", 14));
+        var lead = score > 0 ? "攻方佔上風" : score < 0 ? "守方佔上風" : "勢均力敵";
+        block.AddChild(WarLabel($"戰爭分數 {Signed(score)}（{lead}）", 15, TempWarInk));
+        block.AddChild(new WarGauge
+        {
+            Score = score, Attacker = attackerColor, Defender = defenderColor,
+            LoseScore = DemoRealms.TempLoseScore, TermsScore = DemoRealms.TempTermsScore
+        });
+        var (battle, occupy, time, holdings) = DemoRealms.WarScoreParts(w, week);
+        var parts = new HFlowContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        parts.AddThemeConstantOverride("h_separation", 4);
+        parts.AddChild(Chip("b11_sym_battle", $"會戰 {Signed(battle)}", "會戰：雙方累計死亡差", battle < 0));
+        parts.AddChild(Chip("ic_stat_12", $"攻陷 {Signed(occupy)}", "攻陷戰爭目標", false));
+        parts.AddChild(Chip("ic_stat_35", $"佔領時間 {Signed(time)}", "攻陷後每週加分", false));
+        parts.AddChild(Chip("ic_stat_13", $"又佔 {w.Holdings.Count} 座 {Signed(holdings)}", "攻下目標後又佔領的聚落", false));
+        block.AddChild(parts);
+
+        // ③ 兵力對比。
+        if (front is not null)
+            block.AddChild(new WarForces
+            {
+                AttackArmy = front.AttackerArmy, DefendArmy = front.DefenderArmy, AttackLosses = w.AttackerLosses, DefendLosses = w.DefenderLosses,
+                Attacker = attackerColor, Defender = defenderColor
+            });
+
+        // ④ 戰程時間軸。
+        var status = _world.WarStatus(w);
+        block.AddChild(WarTimeline(w, status, report));
+
+        // ⑤ 會戰與圍城小卡。
         if (report is not null && report.Battles.Count > 0)
         {
-            // 野戰一場一行；圍城每週的交戰依被圍的聚落合成一行（圍了幾週、雙方死傷）。
-            block.AddChild(WarLabel("會戰與圍城：", 15, TempWarInk));
+            var list = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            list.AddThemeConstantOverride("separation", 3);
             foreach (var b in report.Battles.Where(b => b.Field).Reverse().Take(TempWarBattleRows))
-                block.AddChild(WarLabel($"　第 {WarYear(b.Week)} 年｜野戰｜{b.Place}｜攻方死 {b.AttackerDeaths}、守方死 {b.DefenderDeaths}｜"
-                    + (b.AttackerWon ? "攻方得勝" : b.AttackerDeaths == b.DefenderDeaths ? "不分勝負" : "守方得勝"), 14, new Color(0.50f, 0.16f, 0.08f)));
+                list.AddChild(BattleCard(true, $"野戰・{b.Place}", $"第 {WarYear(b.Week)} 年", b.AttackerDeaths, b.DefenderDeaths, attackerColor, defenderColor));
             foreach (var g in report.Battles.Where(b => !b.Field).GroupBy(b => b.Besieged == 0 ? w.TargetId : b.Besieged))
-                block.AddChild(WarLabel($"　第 {WarYear(g.Min(b => b.Week))}～{WarYear(g.Max(b => b.Week))} 年｜圍城｜{SiteName(g.Key)}｜{g.Count()} 週交戰"
-                    + $"｜攻方死 {g.Sum(b => b.AttackerDeaths)}、守方死 {g.Sum(b => b.DefenderDeaths)}", 14));
+                list.AddChild(BattleCard(false, $"圍城・{SiteName(g.Key)}",
+                    $"第 {WarYear(g.Min(b => b.Week))}～{WarYear(g.Max(b => b.Week))} 年・{g.Count()} 週交戰" + (report.Occupations.Any(o => o.SettlementId == g.Key) ? "・已攻陷" : ""),
+                    g.Sum(b => b.AttackerDeaths), g.Sum(b => b.DefenderDeaths), attackerColor, defenderColor));
+            block.AddChild(list);
         }
-        if (report is not null && report.Occupations.Count > 0)
-            block.AddChild(WarLabel("攻陷與佔領：" + string.Join("、", report.Occupations.Select(o => $"第 {WarYear(o.Week)} 年{SiteName(o.SettlementId)}")), 14));
+
+        // ⑥ 在地圖上看。
         var look = new Button { Text = "在地圖上看戰況", FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
         var at = status.ArmyAt;
         look.Pressed += () =>
@@ -130,7 +181,149 @@ public partial class ObserverRoot
                 _hexMap.FocusCell(_world.Map.GetCell(at.Column, at.Row));
         };
         block.AddChild(look);
-        block.AddChild(new HSeparator());
+    }
+
+    /// <summary>第 08-81 章：勢力紋章（框是勢力色）；沒有紋章時畫勢力色的盾形色塊與名字的第一個字。</summary>
+    private Control WarShield(int settlementId, Color realmColor)
+    {
+        const float size = 64f;
+        var frame = new PanelContainer { CustomMinimumSize = new Vector2(size + 8f, size + 8f), SizeFlagsVertical = SizeFlags.ShrinkCenter,
+            TooltipText = SiteName(settlementId) };
+        frame.AddThemeStyleboxOverride("panel", ArtAssets.Track(new StyleBoxFlat
+        {
+            BgColor = realmColor.Darkened(0.2f), BorderColor = realmColor.Lightened(0.15f),
+            BorderWidthLeft = 3, BorderWidthRight = 3, BorderWidthTop = 3, BorderWidthBottom = 3,
+            CornerRadiusTopLeft = 4, CornerRadiusTopRight = 4, CornerRadiusBottomLeft = 30, CornerRadiusBottomRight = 30,
+            ContentMarginLeft = 4, ContentMarginRight = 4, ContentMarginTop = 4, ContentMarginBottom = 4
+        }));
+        if (_world.Culture.MainCultureOf(settlementId) is { } culture && _hexMap.CultureEmblems.TryGetValue(culture, out var emblem)
+            && Heraldry.Emblem(emblem, _hexMap.CultureColor(culture)) is { } shield)
+            frame.AddChild(Picture(shield, size));
+        else
+        {
+            var initial = new Label { Text = SiteName(settlementId)[..1], HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            initial.AddThemeFontSizeOverride("font_size", 30);
+            initial.AddThemeColorOverride("font_color", new Color(0.98f, 0.94f, 0.84f));
+            frame.AddChild(initial);
+        }
+        return frame;
+    }
+
+    /// <summary>第 08-81 章：戰程時間軸——宣戰 → 行軍 → 野戰 → 圍城 → 攻陷 → 議和；走過的實心、現在的金底、還沒到的空心。</summary>
+    private Control WarTimeline(DemoWar w, DemoWarStatus status, DemoWarReport? report)
+    {
+        var fielded = report?.Battles.Any(b => b.Field) == true;
+        var current = status.Stage switch
+        {
+            DemoWarStage.Marching => 1,
+            DemoWarStage.Besieging => 3,
+            _ => 4
+        };
+        var steps = new (string Text, bool Skipped)[]
+        {
+            ("宣戰", false), ("行軍", false), ("野戰", !fielded && current > 2), (status.Stage == DemoWarStage.Besieging && status.SiegeNeed > 0
+                ? $"圍城 {Math.Min(status.SiegeDone, status.SiegeNeed)}/{status.SiegeNeed} 週" : "圍城", false),
+            (w.Holdings.Count > 0 ? $"攻陷・佔 {1 + w.Holdings.Count} 座" : "攻陷", false), ("議和", false)
+        };
+        var row = new HFlowContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        row.AddThemeConstantOverride("h_separation", 2);
+        for (var i = 0; i < steps.Length; i++)
+        {
+            if (i > 0)
+                row.AddChild(WarText("→", 14, new Color(0.45f, 0.33f, 0.18f)));
+            var done = i < current;
+            var now = i == current;
+            var step = new PanelContainer();
+            step.AddThemeStyleboxOverride("panel", ArtAssets.Track(new StyleBoxFlat
+            {
+                BgColor = now ? new Color(0.95f, 0.78f, 0.30f) : done ? new Color(0.62f, 0.48f, 0.28f) : new Color(0f, 0f, 0f, 0f),
+                BorderColor = new Color(0.45f, 0.33f, 0.18f),
+                BorderWidthLeft = 1, BorderWidthRight = 1, BorderWidthTop = 1, BorderWidthBottom = 1,
+                CornerRadiusTopLeft = 9, CornerRadiusTopRight = 9, CornerRadiusBottomLeft = 9, CornerRadiusBottomRight = 9,
+                ContentMarginLeft = 8, ContentMarginRight = 8, ContentMarginTop = 1, ContentMarginBottom = 2
+            }));
+            var text = steps[i].Skipped ? $"（{steps[i].Text}）" : steps[i].Text;
+            step.AddChild(WarText(text, 13, done ? new Color(0.98f, 0.94f, 0.84f) : TempWarInk));
+            row.AddChild(step);
+        }
+        return row;
+    }
+
+    /// <summary>第 08-81 章：一場會戰或一座城的圍城——圖示、地點與時間、雙方死傷對比條、結果章。</summary>
+    private Control BattleCard(bool field, string title, string when, long attackDeaths, long defendDeaths, Color attacker, Color defender)
+    {
+        var card = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        card.AddThemeStyleboxOverride("panel", ArtAssets.Track(new StyleBoxFlat
+        {
+            BgColor = new Color(0.90f, 0.84f, 0.70f, 0.6f), BorderColor = new Color(0.60f, 0.48f, 0.30f),
+            BorderWidthLeft = 1, BorderWidthRight = 1, BorderWidthTop = 1, BorderWidthBottom = 1,
+            CornerRadiusTopLeft = 3, CornerRadiusTopRight = 3, CornerRadiusBottomLeft = 3, CornerRadiusBottomRight = 3,
+            ContentMarginLeft = 6, ContentMarginRight = 6, ContentMarginTop = 3, ContentMarginBottom = 3
+        }));
+        var row = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        row.AddThemeConstantOverride("separation", 8);
+        card.AddChild(row);
+        if (PixelParts.Texture(field ? "b11_sym_battle" : "ic_stat_12") is { } icon)
+            row.AddChild(new TextureRect
+            {
+                Texture = icon, CustomMinimumSize = new Vector2(26, 26), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, SizeFlagsVertical = SizeFlags.ShrinkCenter
+            });
+        var text = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        text.AddThemeConstantOverride("separation", 0);
+        text.AddChild(WarText(title, 14, TempWarInk));
+        text.AddChild(WarText(when, 12, new Color(0.40f, 0.32f, 0.22f)));
+        row.AddChild(text);
+        // 雙方死傷條：左攻方、右守方，長度依死傷。
+        var total = Math.Max(1L, attackDeaths + defendDeaths);
+        var bars = new VBoxContainer { CustomMinimumSize = new Vector2(150, 0), SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        bars.AddThemeConstantOverride("separation", 1);
+        var strip = new HBoxContainer { CustomMinimumSize = new Vector2(150, 8) };
+        strip.AddThemeConstantOverride("separation", 0);
+        strip.AddChild(new ColorRect { Color = attacker, SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsStretchRatio = Math.Max(0.02f, attackDeaths / (float)total) });
+        strip.AddChild(new ColorRect { Color = defender, SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsStretchRatio = Math.Max(0.02f, defendDeaths / (float)total) });
+        bars.AddChild(strip);
+        bars.AddChild(WarText($"死 {attackDeaths} 對 {defendDeaths}", 12, new Color(0.40f, 0.32f, 0.22f)));
+        row.AddChild(bars);
+        var result = attackDeaths < defendDeaths ? "攻方勝" : attackDeaths == defendDeaths ? "不分勝負" : "守方勝";
+        bool? good = attackDeaths < defendDeaths ? true : attackDeaths == defendDeaths ? null : false;
+        var stamp = new PanelContainer { SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        stamp.AddThemeStyleboxOverride("panel", ArtAssets.Track(new StyleBoxFlat
+        {
+            BgColor = good switch { true => attacker.Darkened(0.2f), false => defender.Darkened(0.2f), _ => new Color(0.55f, 0.50f, 0.42f) },
+            CornerRadiusTopLeft = 3, CornerRadiusTopRight = 3, CornerRadiusBottomLeft = 3, CornerRadiusBottomRight = 3,
+            ContentMarginLeft = 6, ContentMarginRight = 6, ContentMarginTop = 1, ContentMarginBottom = 2
+        }));
+        stamp.AddChild(WarText(result, 13, new Color(0.98f, 0.95f, 0.88f)));
+        row.AddChild(stamp);
+        return card;
+    }
+
+    /// <summary>第 08-81 章：最近結束的戰爭一列——雙方色塊、結果章、年份、死傷；點一下展開史書那一段。</summary>
+    private Control EndedWarRow(DemoWarReport r)
+    {
+        var box = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        var row = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        row.AddThemeConstantOverride("separation", 6);
+        box.AddChild(row);
+        var attacker = _hexMap.PoliticalRealmColor(_hexMap.Territory.RealmOf(r.AttackerId));
+        var defender = _hexMap.PoliticalRealmColor(_hexMap.Territory.RealmOf(r.TargetId));
+        row.AddChild(new ColorRect { Color = attacker, CustomMinimumSize = new Vector2(12, 12), SizeFlagsVertical = SizeFlags.ShrinkCenter });
+        row.AddChild(WarText($"{SiteName(r.AttackerId)} → {SiteName(r.TargetId)}", 14, TempWarInk));
+        row.AddChild(new ColorRect { Color = defender, CustomMinimumSize = new Vector2(12, 12), SizeFlagsVertical = SizeFlags.ShrinkCenter });
+        var outcome = r.Won ? "征服" : r.EndText.Contains("敗退", StringComparison.Ordinal) || r.EndText.Contains("擊潰", StringComparison.Ordinal) ? "敗退"
+            : r.EndText.Contains("撤兵", StringComparison.Ordinal) || r.EndText.Contains("收兵", StringComparison.Ordinal) ? "撤兵" : "白和平";
+        row.AddChild(Chip(r.Won ? "b11_sym_battle" : "ic_stat_36", outcome, r.EndText, !r.Won));
+        var years = WarText($"第 {WarYear(r.StartWeek)}～{WarYear(r.EndWeek)} 年｜死 {r.AttackerDeaths} 對 {r.DefenderDeaths}", 13, new Color(0.40f, 0.32f, 0.22f));
+        years.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        row.AddChild(years);
+        var story = WarLabel(r.EndText + "。" + DemoWarReports.Story(r, SiteName), 13);
+        story.Visible = false;
+        box.AddChild(story);
+        var more = new Button { Text = "經過", Flat = true, FocusMode = FocusModeEnum.None };
+        more.Pressed += () => story.Visible = !story.Visible;
+        row.AddChild(more);
+        return box;
     }
 
     /// <summary>
