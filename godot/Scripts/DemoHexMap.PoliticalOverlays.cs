@@ -20,7 +20,6 @@ public partial class DemoHexMap
     private static readonly Color TempPlateGold = new(0.80f, 0.66f, 0.36f);
     private static readonly Color TempPlateText = new(0.96f, 0.92f, 0.80f);
     private static readonly Color TempLairFill = new(0.24f, 0.04f, 0.05f, 0.95f);
-    private static readonly Color TempLairRim = new(0.85f, 0.25f, 0.18f);
 
     // ── 字型 ──────────────────────────────────────────────────────────────
 
@@ -533,14 +532,9 @@ public partial class DemoHexMap
             placed.Add(plate);
             _plateHits.Add((plate.Grow(2f), site.Id));
             var hover = _hoverPlate == site.Id;
-            DrawRect(plate, TempPlateFill);
-            DrawRect(plate, hover ? new Color(1f, 0.92f, 0.55f) : TempPlateGold, false, capital || hover ? 2f : 1f);
-            // 左右兩端的金色小菱形（CK3 名牌的收尾）。
-            foreach (var x in new[] { plate.Position.X, plate.End.X })
-            {
-                var mid = new Vector2(x, plate.Position.Y + plate.Size.Y / 2f);
-                DrawColoredPolygon(new[] { mid + new Vector2(-3f, 0f), mid + new Vector2(0f, -3f), mid + new Vector2(3f, 0f), mid + new Vector2(0f, 3f) }, TempPlateGold);
-            }
+            DrawNamePlate(plate, TempPlateFill, capital || hover); // 左右兩端的金色小菱形（CK3 名牌的收尾）
+            if (hover)
+                DrawRect(plate, new Color(1f, 0.92f, 0.55f), false, 2f);
             DrawString(mapFont, new Vector2(plate.Position.X + 7f, plate.Position.Y + 4f + mapFont.GetAscent(fontSize)), name,
                 HorizontalAlignment.Left, -1, fontSize, TempPlateText);
         }
@@ -790,6 +784,7 @@ public partial class DemoHexMap
         var font = MapFont();
         var view = new Rect2(Vector2.Zero, Size).Grow(40f);
         var active = new HashSet<DemoCellRef>();
+        var far = cellPx < TempMidCellPx;
         foreach (var nest in _provinces.Nests)
         {
             var cell = nest.Dungeon.Cell;
@@ -797,40 +792,30 @@ public partial class DemoHexMap
             var center = PoliticalCenter(origin, cellPx, cell.Column, cell.Row);
             if (!view.HasPoint(center))
                 continue;
-            var r = Mathf.Clamp(cellPx * 0.24f, 7f, 15f);
-            // 第 12-2h 章：滿員的地下城隨時會爆發獸潮——外圈閃紅光。
+            // 第 08-78 章（使用者 2026-11-29：地下城圖示跟城鎮圖示風格不一樣）：跟聚落同一套圓章——同樣大小、金邊，
+            // 底色暗紅、中間白色洞口與獠牙；等級＝上方金點（位置同首都的王冠）；怪物數＝右下小圓標（CK3 各種領地同一種框、只換圖形與顏色）。
+            var r = far ? 7f : Mathf.Clamp(cellPx * 0.2f, 8f, 15f);
             var full = nest.Monsters >= DemoMonsters.Cap(nest.Dungeon);
             if (full)
             {
+                // 第 12-2h 章：滿員的地下城隨時會爆發獸潮——外圈閃紅光（介面提示，照真實時間閃）。
                 var pulse = 0.5f + 0.5f * Mathf.Sin(Time.GetTicksMsec() / 260f);
-                DrawArc(center, r + 5f + pulse * 3f, 0f, Mathf.Tau, 32, new Color(1f, 0.25f, 0.15f, 0.55f + 0.4f * pulse), 2.5f, true);
+                DrawArc(center, r + 4f + pulse * 3f, 0f, Mathf.Tau, 32, new Color(1f, 0.25f, 0.15f, 0.55f + 0.4f * pulse), 2.5f, true);
                 _animatedOnScreen = true;
             }
-            DrawCircle(center + new Vector2(0f, 1.5f), r + 2f, new Color(0f, 0f, 0f, 0.4f));
-            // 第 08-30 章：地下城標記換成第十二批（暗色圓座上的岩洞口）；缺素材時退回紅底骷髏。
-            if (PixelParts.Texture("b12_map_lair") is { } lair)
-                DrawTextureRect(lair, new Rect2(center - new Vector2(r, r) * 1.3f, new Vector2(r, r) * 2.6f), false);
-            else
-            {
-                DrawCircle(center, r + 1.5f, TempLairRim);
-                DrawCircle(center, r, TempLairFill);
-                DrawSkull(center, r * 0.62f);
-            }
-            if (cellPx < TempMidCellPx)
-            {
-                // 遠看：數量寫在圖示右下角。
-                DrawGlyphCentered(font, center + new Vector2(r + 6f, r * 0.6f), nest.Monsters.ToString(), 12, new Color(1f, 0.85f, 0.8f),
-                    new Color(0.2f, 0.02f, 0.03f, 0.9f), 3);
+            DrawLairMedallion(center, r, TempPlateGold, TempLairFill, TempPlateText);
+            if (!far)
+                DrawLevelPips(center, r, nest.Dungeon.Layers);
+            DrawCountChip(center + new Vector2(r * 0.85f, r * 0.75f), Math.Max(6.5f, r * 0.55f), nest.Monsters, full);
+            if (far)
                 continue;
-            }
-            var text = $"{nest.Dungeon.Name}　怪物 {nest.Monsters}（{nest.Dungeon.Layers} 級）" + (full ? "　獸潮將至" : "");
-            var size = 12;
+            var text = nest.Dungeon.Name + (full ? "　獸潮將至" : "");
+            var size = cellPx >= TempCloseCellPx ? 14 : 13;
             var width = font.GetStringSize(text, HorizontalAlignment.Left, -1, size).X;
-            var plate = new Rect2(center.X - width / 2f - 6f, center.Y + r + 3f, width + 12f, size + 8f);
-            DrawRect(plate, new Color(0.18f, 0.03f, 0.04f, 0.92f));
-            DrawRect(plate, TempLairRim, false, 1f);
-            DrawString(font, new Vector2(plate.Position.X + 6f, plate.Position.Y + 4f + font.GetAscent(size)), text, HorizontalAlignment.Left, -1, size,
-                new Color(1f, 0.88f, 0.84f));
+            var plate = new Rect2(center.X - width / 2f - 7f, center.Y + r + 2f, width + 14f, size + 8f);
+            DrawNamePlate(plate, TempLairPlate, false);
+            DrawString(font, new Vector2(plate.Position.X + 7f, plate.Position.Y + 4f + font.GetAscent(size)), text, HorizontalAlignment.Left, -1, size,
+                full ? new Color(1f, 0.72f, 0.62f) : TempPlateText);
         }
         if (cellPx < TempCloseCellPx)
             return;
@@ -841,29 +826,79 @@ public partial class DemoHexMap
             var center = PoliticalCenter(origin, cellPx, cell.Column, cell.Row);
             if (!view.HasPoint(center))
                 continue;
-            var r = Mathf.Clamp(cellPx * 0.18f, 6f, 11f);
-            // 沉寂的地下城：同一個標記，灰暗半透明。
-            if (PixelParts.Texture("b12_map_lair") is { } quiet)
-                DrawTextureRect(quiet, new Rect2(center - new Vector2(r, r) * 1.3f, new Vector2(r, r) * 2.6f), false, new Color(0.62f, 0.6f, 0.58f, 0.8f));
-            else
-            {
-                DrawCircle(center, r + 1f, new Color(0.55f, 0.52f, 0.48f));
-                DrawCircle(center, r, new Color(0.22f, 0.21f, 0.20f));
-                DrawSkull(center, r * 0.6f, new Color(0.7f, 0.68f, 0.64f));
-            }
+            // 沉寂的地下城：同一個圓章，灰色半透明。
+            DrawLairMedallion(center, Mathf.Clamp(cellPx * 0.16f, 6f, 11f), new Color(0.62f, 0.60f, 0.56f, 0.8f),
+                new Color(0.30f, 0.29f, 0.28f, 0.8f), new Color(0.78f, 0.76f, 0.72f, 0.85f));
         }
     }
 
-    /// <summary>簡單的骷髏：頭骨、兩個眼窩、下巴。</summary>
-    private void DrawSkull(Vector2 c, float s, Color? color = null)
+    /// <summary>【TEMP】第 08-78 章：地下城名牌的底色（暗紅，跟聚落的深藍名牌同一種樣式）。</summary>
+    private static readonly Color TempLairPlate = new(0.22f, 0.04f, 0.05f, 0.93f);
+
+    /// <summary>第 08-78 章：名牌——底色、金框、左右兩端金色小菱形（聚落與地下城共用）。</summary>
+    private void DrawNamePlate(Rect2 plate, Color fill, bool strong)
     {
-        var bone = color ?? new Color(0.96f, 0.90f, 0.82f);
-        DrawCircle(c - new Vector2(0f, s * 0.15f), s * 0.75f, bone);
-        DrawRect(new Rect2(c + new Vector2(-s * 0.42f, s * 0.2f), new Vector2(s * 0.84f, s * 0.5f)), bone);
-        var hole = new Color(0.12f, 0.02f, 0.03f);
-        DrawCircle(c + new Vector2(-s * 0.3f, -s * 0.12f), s * 0.2f, hole);
-        DrawCircle(c + new Vector2(s * 0.3f, -s * 0.12f), s * 0.2f, hole);
-        DrawLine(c + new Vector2(-s * 0.15f, s * 0.5f), c + new Vector2(-s * 0.15f, s * 0.7f), hole, Math.Max(1f, s * 0.1f));
-        DrawLine(c + new Vector2(s * 0.15f, s * 0.5f), c + new Vector2(s * 0.15f, s * 0.7f), hole, Math.Max(1f, s * 0.1f));
+        DrawRect(plate, fill);
+        DrawRect(plate, TempPlateGold, false, strong ? 2f : 1f);
+        foreach (var x in new[] { plate.Position.X, plate.End.X })
+        {
+            var mid = new Vector2(x, plate.Position.Y + plate.Size.Y / 2f);
+            DrawColoredPolygon(new[] { mid + new Vector2(-3f, 0f), mid + new Vector2(0f, -3f), mid + new Vector2(3f, 0f), mid + new Vector2(0f, 3f) }, TempPlateGold);
+        }
+    }
+
+    /// <summary>第 08-78 章：地下城圓章——跟聚落徽章同樣的圓底金邊，中間是洞口（拱形）與上下獠牙。</summary>
+    private void DrawLairMedallion(Vector2 c, float r, Color rim, Color fill, Color ink)
+    {
+        DrawCircle(c + new Vector2(0f, 1.5f), r + 1.5f, new Color(0f, 0f, 0f, 0.35f));
+        DrawCircle(c, r + 1.2f, rim);
+        DrawCircle(c, r, fill);
+        var s = r * 0.62f;
+        // 洞口：半圓拱＋直邊，裡面挖成底色。
+        var arch = new List<Vector2> { c + new Vector2(-s, s * 0.75f) };
+        for (var i = 0; i <= 12; i++)
+        {
+            var a = Mathf.Pi + Mathf.Pi * i / 12f;
+            arch.Add(c + new Vector2(Mathf.Cos(a) * s, -s * 0.05f + Mathf.Sin(a) * s * 0.9f));
+        }
+        arch.Add(c + new Vector2(s, s * 0.75f));
+        DrawColoredPolygon(arch.ToArray(), ink);
+        var inner = arch.Select(p => c + (p - c) * 0.68f + new Vector2(0f, s * 0.24f)).ToArray();
+        DrawColoredPolygon(inner, fill);
+        // 獠牙：上排兩顆、下排一顆。
+        var tooth = s * 0.22f;
+        foreach (var x in new[] { -0.28f, 0.28f })
+        {
+            var root = c + new Vector2(x * s, -s * 0.38f);
+            DrawColoredPolygon(new[] { root + new Vector2(-tooth * 0.6f, 0f), root + new Vector2(tooth * 0.6f, 0f), root + new Vector2(0f, tooth * 1.4f) }, ink);
+        }
+        var low = c + new Vector2(0f, s * 0.68f);
+        DrawColoredPolygon(new[] { low + new Vector2(-tooth * 0.6f, 0f), low + new Vector2(tooth * 0.6f, 0f), low + new Vector2(0f, -tooth * 1.3f) }, ink);
+    }
+
+    /// <summary>第 08-78 章：地下城等級＝圓章上方的金點（最多畫 5 顆，再多寫數字）。</summary>
+    private void DrawLevelPips(Vector2 c, float r, int level)
+    {
+        var count = Math.Clamp(level, 1, 5);
+        var dot = Math.Max(1.8f, r * 0.16f);
+        var gap = dot * 2.6f;
+        var y = c.Y - r - dot - 3f;
+        for (var i = 0; i < count; i++)
+        {
+            var at = new Vector2(c.X + (i - (count - 1) / 2f) * gap, y);
+            DrawCircle(at, dot + 0.8f, new Color(0.35f, 0.22f, 0.06f));
+            DrawCircle(at, dot, new Color(0.95f, 0.78f, 0.30f));
+        }
+        if (level > 5)
+            DrawGlyphCentered(MapFont(), new Vector2(c.X + (count / 2f + 0.6f) * gap, y), $"+{level - 5}", 10, new Color(0.95f, 0.78f, 0.30f), new Color(0.1f, 0.06f, 0.02f, 0.9f), 2);
+    }
+
+    /// <summary>第 08-78 章：怪物數小圓標（滿員變紅）。</summary>
+    private void DrawCountChip(Vector2 c, float r, long count, bool full)
+    {
+        DrawCircle(c, r + 1f, TempPlateGold);
+        DrawCircle(c, r, full ? new Color(0.72f, 0.10f, 0.08f) : new Color(0.16f, 0.05f, 0.05f, 0.95f));
+        DrawGlyphCentered(MapFont(), c, count.ToString(System.Globalization.CultureInfo.InvariantCulture), (int)Math.Clamp(r * 1.3f, 9f, 13f),
+            TempPlateText, new Color(0f, 0f, 0f, 0f), 0);
     }
 }
