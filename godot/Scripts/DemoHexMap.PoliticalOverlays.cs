@@ -622,7 +622,7 @@ public partial class DemoHexMap
         var shadow = new Color(0.10f, 0.07f, 0.03f, 0.55f);
         var badge = Mathf.Clamp(cellPx * 0.16f, 9f, 15f);
         var icon = PixelParts.Texture("b12_ic_cat_trade");
-        var now = Time.GetTicksMsec();
+        var now = AnimMs; // 第 08-73 章：暫停時商隊停住
         foreach (var (from, to) in links)
         {
             var a = PoliticalCenter(origin, cellPx, from.Column, from.Row);
@@ -691,7 +691,7 @@ public partial class DemoHexMap
         var view = new Rect2(Vector2.Zero, Size).Grow(60f);
         var width = Mathf.Clamp(cellPx * 0.045f, 1.2f, 3f);
         var dash = Mathf.Clamp(cellPx * 0.22f, 4f, 14f);
-        var flow = (Time.GetTicksMsec() / 1400f) % 1f;
+        var flow = (AnimMs / 1400f) % 1f; // 第 08-73 章：暫停時航線不流動
         var open = new Color(0.96f, 0.94f, 0.86f, 0.85f);
         var closed = new Color(0.78f, 0.16f, 0.12f, 0.9f);
         var shadow = new Color(0.05f, 0.08f, 0.12f, 0.45f);

@@ -1298,6 +1298,7 @@ public partial class ObserverRoot : Control
         var days = _playback.Tick(delta);
         if (days > 0)
             AdvancePlayback(days); // #95: stops on the day a major event appears.
+        _hexMap.AnimationPaused = !_playback.Playing; // 第 08-73 章：暫停時地圖上的船、軍隊棋子不動
         ExpireLetters(); // 第 08-52 章：通知照時間淡出（暫停時也會消失）
         UpdateModeHelp(); // 第 08-60 章：滑鼠在地圖模式按鈕上才顯示說明
     }
@@ -1353,6 +1354,12 @@ public partial class ObserverRoot : Control
         Frames(10, 0.5);
         if (Day() != 0)
             Fail("frames advanced a paused world.");
+        // 第 08-73 章：暫停時地圖動畫時鐘不走（船、軍隊棋子不動）。
+        var frozen = _hexMap.AnimMs;
+        OS.DelayMsec(30);
+        Frames(1, 0.1);
+        if (!_hexMap.AnimationPaused || _hexMap.AnimMs != frozen)
+            Fail("map animations kept moving while paused.");
 
         // 2. Play at 5 days/s: 8 frames of 0.25 s = 10 days; identical to pressing "next day" 10 times in Core.
         _speedPicker.Select(1);

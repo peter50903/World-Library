@@ -72,7 +72,7 @@ public partial class DemoHexMap
             }
         }
         // 航線上的船：來回航行（每條錯開起點）；被封鎖的航線沒有船。
-        var now = Time.GetTicksMsec();
+        var now = AnimMs; // 第 08-73 章：暫停時船停住
         foreach (var (points, blocked, from) in _laneLines)
         {
             if (blocked || points.Length < 2)

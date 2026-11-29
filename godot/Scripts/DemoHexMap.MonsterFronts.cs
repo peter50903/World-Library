@@ -38,7 +38,7 @@ public partial class DemoHexMap
     /// <summary>行動走到幾成（上一週的位置慢慢走到這一週，同 08-46 的軍隊棋子）。</summary>
     private float TripProgress((long, bool) key, float progress)
     {
-        var now = Time.GetTicksMsec();
+        var now = AnimMs; // 第 08-73 章：暫停時停住
         if (!_tripMoves.TryGetValue(key, out var move) || Math.Abs(move.To - progress) > 0.0001f)
         {
             var from = _tripMoves.TryGetValue(key, out var old) && old.To <= progress ? old.To : progress; // 新的一趟從起點開始
@@ -135,7 +135,7 @@ public partial class DemoHexMap
         if (MonsterNests.Count == 0)
             return;
         var font = ThemeDB.FallbackFont;
-        var seconds = Time.GetTicksMsec() / 1000f;
+        var seconds = AnimMs / 1000f; // 第 08-73 章：暫停時停住
         var view = new Rect2(Vector2.Zero, Size).Grow(radius * 4f + 80f);
         foreach (var nest in MonsterNests)
         {
