@@ -308,6 +308,8 @@ public partial class DemoHexMap
     {
         Mode.Realm or Mode.Terrain => Sites?.Settlements.FirstOrDefault(s => s.Id == group)?.Name is { } name
             ? (Kingdoms.Contains((int)group) ? name + "王國" : name) : null, // 第 08-24 章：王國寫「某某王國」
+        // 第 08-71 章（使用者 2026-11-29：家系模式應該像勢力模式那樣看得到家系名稱）：寫「某某家系」（祖先聚落的名字）。
+        Mode.Lineage => Sites?.Settlements.FirstOrDefault(s => s.Id == group)?.Name is { } root ? root + "家系" : null,
         Mode.Culture => CultureNames.TryGetValue((int)group, out var c) ? c : null,
         Mode.Faith => FaithNames.TryGetValue((int)group, out var f) ? f : null,
         _ => null
@@ -317,7 +319,7 @@ public partial class DemoHexMap
     {
         _labels = new List<GroupLabel>();
         // 第 08-70 章（使用者 2026-11-29：地形模式就不用顯示國家名稱）：地形模式只看山川，不寫勢力名。
-        if (_provinces is null || World is null || _mode is not (Mode.Realm or Mode.Culture or Mode.Faith))
+        if (_provinces is null || World is null || _mode is not (Mode.Realm or Mode.Lineage or Mode.Culture or Mode.Faith))
             return;
         var byGroup = new Dictionary<long, HashSet<Vector2I>>();
         var provincesOf = new Dictionary<long, HashSet<int>>();
@@ -455,6 +457,7 @@ public partial class DemoHexMap
                 continue;
             var size = (int)px;
             var fill = _mode is Mode.Realm or Mode.Terrain ? PoliticalRealmColor((int)label.Group)
+                : _mode == Mode.Lineage ? LineageColor((int)label.Group)
                 : _mode == Mode.Culture ? CultureColor((int)label.Group) : FaithColor((int)label.Group);
             // 第 08-41 章：紙地圖的墨色字＋淡淡的紙色暈邊（CK3 遠看的地名），不再用勢力色的亮邊。
             var ink = new Color(0.17f, 0.11f, 0.08f, 0.88f * fade);
