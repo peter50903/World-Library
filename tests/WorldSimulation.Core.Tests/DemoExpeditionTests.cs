@@ -11,12 +11,13 @@ public sealed class DemoExpeditionTests
     [Fact]
     public void AnExpeditionMarchesThenAssaultsOneLayerAWeek()
     {
-        var world = new DemoObserverWorld(WorldRecipe.ForSeeds(1UL, null, DemoMapSize.Medium), DemoWeeklyTempConfig.LivingForagingSample);
+        var world = new DemoObserverWorld(WorldRecipe.ForSeeds(1UL, null, DemoMapSize.Large), DemoWeeklyTempConfig.LivingForagingSample); // 第 08-67 章：中地圖找不到陸路走得到、又離聚落 6～9 格的地方
         var sites = world.Sites.Settlements.Where(s => !s.IsRuin).ToList();
         // 同第 12-2e 節的遠征測試：地下城離每個聚落至少 6 格、最近的不超過 9 格（不會被襲擊，遠征軍到得了）。
         var spot = world.Map.Cells.Select(c => new DemoCellRef(c.Column, c.Row))
             .Select(c => (Cell: c, Near: sites.Select(s => (Site: s, D: DemoHexWorld.Distance(c, new DemoCellRef(s.Column, s.Row)))).OrderBy(x => x.D).ThenBy(x => x.Site.Id).First()))
-            .Where(x => x.Near.D is >= 6 and <= 9)
+            .Where(x => x.Near.D is >= 6 and <= 9
+                && DemoMonsters.LandReach(world.Map, x.Cell, new DemoCellRef(x.Near.Site.Column, x.Near.Site.Row))) // 第 08-67 章：陸路走得到（不是海裡、不隔海）
             .Select(x => ((DemoCellRef Cell, DemoSettlement Home)?)(x.Cell, x.Near.Site)).FirstOrDefault();
         Assert.NotNull(spot);
         var (cell, home) = spot!.Value;
@@ -27,8 +28,9 @@ public sealed class DemoExpeditionTests
         long Residents(int id) => id == home.Id ? 100 : 10; // 只有出兵的聚落夠大（別的聚落不組民兵）
         var rng = RngRegistry.Create(3);
         var none = new HashSet<int>();
-        var expected = DemoMonsters.MarchWeeks(new DemoCellRef(home.Column, home.Row), cell, DemoMonsters.TempExpeditionCellsPerWeek);
-        Assert.Equal((DemoHexWorld.Distance(new DemoCellRef(home.Column, home.Row), cell) + 2) / 3, expected);
+        var expected = DemoMonsters.MarchWeeks(world.Map, new DemoCellRef(home.Column, home.Row), cell, DemoMonsters.TempExpeditionCellsPerWeek);
+        // 第 08-67 章：照路線的格數（路線不會比直線短）。
+        Assert.True(expected >= (DemoHexWorld.Distance(new DemoCellRef(home.Column, home.Row), cell) + 1) / 2, $"行軍 {expected} 週");
 
         int? departed = null;
         var floors = new List<string>();
@@ -139,7 +141,7 @@ public sealed class DemoExpeditionTests
                 var d = Assert.Single(plan.Departures);
                 Assert.Equal(DemoSettlementEventKind.SwarmSetOut, d.Kind);
                 var target = world.Sites.Settlements.Single(s => s.Id == d.SettlementId);
-                Assert.Equal(DemoMonsters.MarchWeeks(dungeon.Cell, new DemoCellRef(target.Column, target.Row), DemoMonsters.TempSwarmCellsPerWeek), d.Weeks);
+                Assert.Equal(DemoMonsters.MarchWeeks(world.Map, dungeon.Cell, new DemoCellRef(target.Column, target.Row), DemoMonsters.TempSwarmCellsPerWeek), d.Weeks);
                 Assert.Contains("出巢", d.Text, StringComparison.Ordinal);
                 Assert.Empty(plan.Strikes); // 出巢那一週還沒打到，也不另外襲擊
                 (departed, arrive, prey) = (week, week + d.Weeks, d.SettlementId);
@@ -188,5 +190,30 @@ public sealed class DemoExpeditionTests
         Assert.True(asleep.Dormant);
         Assert.Null(asleep.Expedition);
         Assert.Null(asleep.Swarm);
+    }
+
+    /// <summary>第 08-67 章：行軍照陸路的路線走（不比直線短、一步一格）；陸路到不了才坐船，陸上的獸潮不打陸路到不了的聚落。</summary>
+    [Fact]
+    public void MarchesFollowTheLandRouteAndOnlySailAcrossTheSea()
+    {
+        var map = DemoHexWorld.Generate(5, DemoMapSize.Large);
+        var land = map.Cells.Where(c => c.Terrain != DemoTerrain.Water).Select(c => new DemoCellRef(c.Column, c.Row)).ToList();
+        var a = land.OrderByDescending(c => land.Count(o => DemoHexWorld.Distance(c, o) <= 3)).ThenBy(c => c.Row).ThenBy(c => c.Column).First();
+        var reach = land.Where(c => c != a && DemoMonsters.LandReach(map, a, c)).ToList();
+        Assert.NotEmpty(reach);
+        var far = reach.OrderByDescending(c => DemoHexWorld.Distance(a, c)).ThenBy(c => c.Row).ThenBy(c => c.Column).First();
+        var (route, bySea) = DemoMonsters.MarchRoute(map, a, far);
+        Assert.False(bySea);
+        Assert.Equal(a, route[0]);
+        Assert.Equal(far, route[^1]);
+        Assert.All(route.Zip(route.Skip(1)), p => Assert.Equal(1, DemoHexWorld.Distance(p.First, p.Second)));
+        Assert.True(route.Count - 1 >= DemoHexWorld.Distance(a, far));
+        Assert.Equal((route.Count - 1 + 1) / 2, DemoMonsters.MarchWeeks(map, a, far, 2));
+        if (land.Where(c => !DemoMonsters.LandReach(map, a, c)).Select(c => (DemoCellRef?)c).FirstOrDefault() is { } across)
+        {
+            var (line, sea) = DemoMonsters.MarchRoute(map, a, across);
+            Assert.True(sea);
+            Assert.Equal(Math.Max(1, (line.Count - 1 + DemoMonsters.TempSailCellsPerWeek - 1) / DemoMonsters.TempSailCellsPerWeek), DemoMonsters.MarchWeeks(map, a, across, 2));
+        }
     }
 }

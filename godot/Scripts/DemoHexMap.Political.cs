@@ -107,6 +107,7 @@ public partial class DemoHexMap
 
         DrawRivers(origin, cellPx);
         DrawSeaLanes(origin, cellPx); // 第 08-42 章：航線
+        DrawPorts(origin, cellPx); // 第 08-67 章：港口與船
         DrawTradeLinks(origin, cellPx); // 第 08-23 章：商路
         DrawGroupLabels(origin, cellPx);
         DrawFaithLabelBadges(origin, cellPx); // 第 08-54 章：信仰名字上面的符號

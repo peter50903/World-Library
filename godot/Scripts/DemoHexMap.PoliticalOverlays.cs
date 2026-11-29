@@ -681,6 +681,7 @@ public partial class DemoHexMap
     /// </summary>
     private void DrawSeaLanes(Vector2 origin, float cellPx)
     {
+        _laneLines.Clear(); // 第 08-67 章：船沿著這些折線走
         if (SeaLanes.Count == 0 || _mode is not (Mode.Realm or Mode.Terrain) || Sites is null)
             return;
         var view = new Rect2(Vector2.Zero, Size).Grow(60f);
@@ -714,6 +715,7 @@ public partial class DemoHexMap
                 smooth.Add(points[^1]);
                 points = smooth;
             }
+            _laneLines.Add((points.ToArray(), lane.Blocked, lane.From));
             var color = lane.Blocked ? closed : open;
             // 兩端留一點空（不壓到港口的徽章），沿路依長度畫虛線。
             var total = 0f;
