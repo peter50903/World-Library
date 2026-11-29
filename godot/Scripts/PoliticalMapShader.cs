@@ -203,7 +203,9 @@ void fragment() {
 			blight[k] = 0.0;
 			nest[k] = 0;
 			float edge_sd = (texelFetch(land, clamp(at, ivec2(0), size - ivec2(1)), 0).b * 255.0 - 128.0) / 8.0;
-			sdc[k] = max(edge_sd, 0.5);
+			// 第 08-62 章：地圖外一律是海；邊上是陸地時取它的鏡像（陸地 -3 → 地圖外 +3），海岸線剛好落在地圖邊界上，
+			// 不再往外多長半格陸地（原本地圖外的陸地被壓暗，看起來像蓋了一塊方框）。
+			sdc[k] = max(abs(edge_sd), 0.5);
 		} else {
 			vec4 a = texelFetch(ids, at, 0);
 			vec4 b = texelFetch(land, at, 0);
@@ -313,7 +315,8 @@ void fragment() {
 		vec3 gtex = tex_notile(tex_grass, cell / 4.0) * mix(vec3(0.90, 0.96, 1.06), vec3(1.07, 1.03, 0.90), macro) * (0.93 + 0.14 * macro2);
 		vec3 ftex = tex_notile(tex_forest, cell / 3.0) * (0.90 + 0.20 * macro2);
 		// 丘陵暫時是偏土褐的乾草地（越密越褐）；真正的岩地、山與雪線是第 2 步（高度圖）。
-		vec3 htex = mix(gtex, vec3(0.50, 0.45, 0.31) * (luma(gtex) / 0.47), 0.30 + 0.30 * hmask);
+		// 第 08-62 章（使用者 2026-11-29：山脈顏色太淺，深一點更像山）：土褐改深、偏灰，越密越暗。
+		vec3 htex = mix(gtex, vec3(0.40, 0.35, 0.26) * (luma(gtex) / 0.47), 0.45 + 0.35 * hmask) * (1.0 - 0.12 * hmask);
 		vec3 base = mix(gtex, htex, clamp(hill * 1.3, 0.0, 1.0));
 		// 森林邊緣依樹冠的明暗一叢叢咬進草原（高度混合），不是兩種顏色的漸層。
 		// 第 08-65 章（第 1 步收尾）：交界窄一點、樹冠明暗影響大一點，邊緣是一叢叢清楚的樹冠（原本偏糊）；離海岸 0.3 格內不長樹，留出沙灘。
@@ -439,10 +442,9 @@ void fragment() {
 		col = mix(col, vec3(0.98, 0.84, 0.36), ngold * (0.75 + 0.25 * sin(TIME * 3.0)));
 	}
 
-	// 地圖外：更深的海。
-	if (cell.x < 0.0 || cell.y < 0.0 || cell.x > grid.x || cell.y > grid.y) {
-		col = mix(col, mix(vec3(0.10, 0.13, 0.17), vec3(0.55, 0.62, 0.66), paper), 0.5);
-	}
+	// 地圖外：更深的海。第 08-62 章：離邊界越遠越深的柔和漸層（原本一過邊界就整片壓暗一半，畫出一條直線的方框）。
+	float outside = max(max(-cell.x, -cell.y), max(cell.x - grid.x, cell.y - grid.y));
+	col = mix(col, mix(vec3(0.07, 0.17, 0.24), vec3(0.55, 0.62, 0.66), paper), smoothstep(0.0, 4.0, outside) * 0.6);
 	// 第 12-2j 章：世界時代的氛圍——整片染色、畫面四角壓暗（黑暗時代）、緩慢流動的微光（奇蹟時代）。
 	col = mix(col, col * age_tint.rgb, age_tint.a);
 	float vig = smoothstep(0.30, 0.80, length(SCREEN_UV - vec2(0.5)) * 1.15);

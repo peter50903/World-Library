@@ -394,6 +394,11 @@ public partial class ObserverRoot
         _detailCrumbs = new HFlowContainer();
         _detailCrumbs.AddThemeConstantOverride("h_separation", 6);
         column.AddChild(_detailCrumbs);
+        // 第 08-64 章：聚落的圖示數字列（人口、存糧、兵力、建材、港口；滑鼠移上去看細節）。
+        _detailChips = new HFlowContainer { Visible = false };
+        _detailChips.AddThemeConstantOverride("h_separation", 6);
+        _detailChips.AddThemeConstantOverride("v_separation", 4);
+        column.AddChild(_detailChips);
         _detailTabs = new TabContainer { SizeFlagsVertical = SizeFlags.ExpandFill, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         // 第 08-18i 章（GPT 試玩回饋 04：人口、勢力藏在小箭頭後）：分頁改成會換行的按鈕列，全部常駐、不用左右捲。
         _detailTabs.TabsVisible = false;
@@ -445,15 +450,14 @@ public partial class ObserverRoot
 
     private void ShowDetailAt(int column, int row)
     {
-        var keep = _detailBelief is null && _detailRealm is null ? _detailTabs.CurrentTab : 0;
+        // 第 08-64 章：同一個聚落重畫時留在原本的分頁；換了聚落（或從別的頁回來）先看「領地」（使用者 2026-11-26：點聚落先看到領地）。
+        var keep = _detailBelief is null && _detailRealm is null && _detailCell == (column, row) ? _detailTabs.CurrentTab : 0;
         _detailCell = (column, row);
         _detailBelief = null;
         _detailRealm = null;
         _detailFixed = false;
         var detail = _world.PlayerDetail(column, row);
-        var tabs = detail.Tabs.ToList();
-        if (detail.SettlementId is { } settlementId && RealmTab(settlementId) is { } realmTab)
-            tabs.Add(realmTab); // 試玩回饋 2026-11-08 之 1：聚落所屬勢力的概況與隸屬樹
+        var tabs = detail.Tabs.ToList(); // 第 08-64 章：勢力的概況與轄下聚落搬到勢力頁（ShowRealmDetail），不再是聚落的一頁
         if (_showDebugInfo)
             tabs.Add(new DemoDetailTab("除錯", _world.QueryCell(column, row).Lines));
         RenderDetail(detail, tabs, keep);
@@ -490,19 +494,6 @@ public partial class ObserverRoot
         _detailFixed = false;
         RenderDetail(detail, detail.Tabs.ToList(), keep);
         SetCrumbs(Array.Empty<(string, Action)>());
-    }
-
-    /// <summary>
-    /// 試玩回饋 2026-11-08 之 1：勢力模式點到勢力，開勢力最上層聚落的介紹（城市勢力就是那座城市）；
-    /// 聚落詳情最後一頁「勢力」列出整個勢力的概況與隸屬樹（<see cref="RealmTab"/>）。
-    /// </summary>
-    private void ShowRealmDetail(int realmId)
-    {
-        var top = _hexMap.Territory.RealmOf(realmId);
-        if (_world.Sites.Settlements.FirstOrDefault(s => s.Id == top) is not { } capital)
-            return;
-        ShowDetailAt(capital.Column, capital.Row);
-        SelectDetailTab(_detailSections.ContainsKey("戰況") ? "戰況" : "勢力"); // 點勢力就直接看到勢力頁；第 08-52 章：在打仗就先看戰況
     }
 
     private string TitledName(DemoSettlement site)
@@ -550,7 +541,7 @@ public partial class ObserverRoot
         var wars = _wars.Where(x => x.AttackerId == top || x.DefenderId == top).Select(x => DemoRealms.DescribeWar(x, _world.Sites, week)).ToList();
         if (wars.Count > 0)
             lines = lines.Append("").Append("戰爭：").Concat(wars).ToList();
-        return new DemoDetailTab("勢力", lines.Append("").Concat(realm.Tabs[1].Lines).ToList());
+        return new DemoDetailTab("勢力", lines); // 第 08-64 章：轄下聚落改在勢力頁用表格列（RealmTable），不再接隸屬樹的文字
     }
 
     /// <summary>第 08-19b 章：最近一次刷新時進行中的脫離鬥爭。</summary>
@@ -590,11 +581,6 @@ public partial class ObserverRoot
     /// <summary>切到標題相符的分頁（沒有就不動）。</summary>
     private void SelectDetailTab(string title)
     {
-        if (_detailPage is not null && _detailSections.ContainsKey(title))
-        {
-            ScrollToSection(title); // 第 08-52 章：聚落頁是同一頁，捲到那一段
-            return;
-        }
         for (var i = 0; i < _detailTabs.GetTabCount(); i++)
             if (_detailTabs.GetTabTitle(i) == title)
             {
@@ -607,7 +593,7 @@ public partial class ObserverRoot
     private HFlowContainer _detailTabRow = null!;
 
     /// <summary>【TEMP】分頁按鈕的排列順序（玩家最常看的放前面；沒列到的照原順序排在後面）。</summary>
-    private static readonly string[] TempTabOrder = { "現況", "領地", "代表人物", "人物", "人口", "勢力", "概況", "隸屬" }; // 第 08-33 章：領地排第二
+    private static readonly string[] TempTabOrder = { "現況", "領地", "戰況", "人物", "代表人物", "發展", "人口", "勢力", "概況", "聚落", "隸屬" }; // 第 08-33 章：領地排第二；第 08-64 章：聚落頁的五頁
 
     private void BuildTabButtons(IReadOnlyList<string> titles)
     {
@@ -679,105 +665,15 @@ public partial class ObserverRoot
         return content;
     }
 
-    /// <summary>
-    /// 第 08-52 章（試玩回饋 2026-11-26 之 3：點聚落先看到領地裡的狀況，不要再打開領地視窗，一次顯示好，不要一層一層疊）：
-    /// 聚落的詳情是同一頁由上往下排——領地（示意圖、數值、建築）、戰況（勢力在打仗時）、現況、勢力、人物、人口……；
-    /// 上面一排按鈕只是跳到那一段，不換頁。這個順序是 TEMP。
-    /// </summary>
-    private static readonly string[] TempSettlementSections = { "領地", "戰況", "現況", "勢力", "代表人物", "人物", "人口", "概況", "隸屬" };
-
-    /// <summary>聚落頁各段的標題列（跳到那一段用）。</summary>
-    private readonly Dictionary<string, Control> _detailSections = new(StringComparer.Ordinal);
-
-    private ScrollContainer? _detailPage;
-
-    private Control SectionHeading(string title)
-    {
-        var box = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        box.AddThemeConstantOverride("separation", 2);
-        box.AddChild(new HSeparator());
-        var label = new Label { Text = title };
-        label.AddThemeFontSizeOverride("font_size", 18);
-        label.AddThemeColorOverride("font_color", TempWarInk);
-        box.AddChild(label);
-        return box;
-    }
-
-    private void RenderSettlementPage(int settlementId, List<DemoDetailTab> tabs)
-    {
-        var scroll = new ScrollContainer { Name = "領地", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-        var page = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        page.AddThemeConstantOverride("separation", 8);
-        scroll.AddChild(page);
-        _detailSections.Clear();
-        int Rank(string title) => Array.IndexOf(TempSettlementSections, title) is var k && k >= 0 ? k : TempSettlementSections.Length;
-        var bodies = tabs.Select(t => (t.Title, Body: TabBody(t))).ToList();
-        if (WarSection(settlementId) is { } war)
-            bodies.Add(("戰況", war));
-        foreach (var (title, body) in bodies.OrderBy(b => Rank(b.Title)))
-        {
-            if (title != "領地")
-            {
-                var heading = SectionHeading(title);
-                page.AddChild(heading);
-                _detailSections[title] = heading;
-            }
-            else
-                _detailSections[title] = body;
-            page.AddChild(body);
-        }
-        _detailTabs.AddChild(scroll);
-        _detailPage = scroll;
-        // 上面一排是跳到各段的按鈕（不換頁）。
-        foreach (var child in _detailTabRow.GetChildren())
-        {
-            _detailTabRow.RemoveChild(child);
-            child.QueueFree();
-        }
-        foreach (var title in _detailSections.Keys.OrderBy(Rank))
-        {
-            var jump = new Button { Text = title, FocusMode = FocusModeEnum.None, TooltipText = $"跳到「{title}」" };
-            jump.Pressed += () => ScrollToSection(title);
-            _detailTabRow.AddChild(jump);
-        }
-        _detailTabRow.Visible = _detailSections.Count > 1;
-    }
-
-    /// <summary>聚落頁捲到某一段（排好版之後才知道位置）。</summary>
-    private async void ScrollToSection(string title)
-    {
-        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        if (_detailPage is { } scroll && IsInstanceValid(scroll) && _detailSections.TryGetValue(title, out var at) && IsInstanceValid(at))
-            scroll.ScrollVertical = (int)at.Position.Y;
-    }
-
     private void RenderDetail(DemoPlayerDetail detail, List<DemoDetailTab> tabs, int keep)
     {
-        _detailRebuilt.Restart(); // 第 08-39 章：快轉時隔一陣子才再重建
-        foreach (var child in _detailTabs.GetChildren())
-        {
-            _detailTabs.RemoveChild(child);
-            child.QueueFree();
-        }
-        _detailPage = null;
-        _detailSections.Clear();
-        _detailBack.Visible = _detailBelief is not null && _detailCell is not null;
+        ResetDetailPages();
+        _detailBack.Visible = (_detailBelief is not null || _detailRealm is not null) && _detailCell is not null;
         var settlementPage = detail.SettlementId is not null && tabs.Any(t => t.HoldingId is not null);
-        if (settlementPage)
-            RenderSettlementPage(detail.SettlementId!.Value, tabs);
-        else
-            foreach (var tab in tabs)
-            {
-                var scroll = new ScrollContainer { Name = tab.Title, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
-                scroll.AddChild(TabBody(tab));
-                _detailTabs.AddChild(scroll);
-            }
-        _tabSoundMuted = true; // 程式切的分頁不播音效
-        if (!settlementPage && keep >= 0 && keep < tabs.Count)
-            _detailTabs.CurrentTab = keep;
-        _tabSoundMuted = false;
-        if (!settlementPage)
-            BuildTabButtons(tabs.Select(t => t.Title).ToList());
+        var pages = settlementPage
+            ? SettlementPages(detail.SettlementId!.Value, tabs) // 第 08-64 章：領地、戰況、人物、發展、歷史
+            : tabs.Select(t => (t.Title, Body: TabBody(t))).ToList();
+        ShowDetailPages(pages, keep);
         _detailTitle.Text = detail.Title;
         _detailShown = detail.Text;
         // 第 08-18i 章：聚落詳情與人物頁可以追蹤。
