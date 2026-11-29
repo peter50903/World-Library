@@ -55,6 +55,9 @@ public static partial class DemoRealms
     public const int TempConquestCheckWeeks = 13, TempConquestReach = 10, TempConquestTruceWeeks = 260, TempConqueredWeeks = 260, TempConqueredLoyalty = -10;
 
     /// <summary>【TEMP】兵力至少是守方幾 % 才宣戰；宣戰機率；信仰不同、文化不同各加幾 %；守方本土戰力加成。</summary>
+    /// <summary>第 08-82 章【TEMP】聖地之戰：聖地要在本國幾格內；宣戰機率再加幾 %。</summary>
+    public const int TempHolyWarReach = 14, TempHolySiteWarBonusPercent = 15;
+
     public const int TempConquestStrengthPercent = 120, TempConquestChancePercent = 25, TempHolyWarBonusPercent = 15, TempCultureWarBonusPercent = 10, TempHomePercent = 125, TempSurrenderPercent = 500;
 
     /// <summary>
@@ -392,7 +395,18 @@ public static partial class DemoRealms
                 .OrderBy(x => x.Distance).ThenBy(x => x.Target)
                 .Select(x => ((int, int, long)?)(x.Target, x.Defender, x.Army)).FirstOrDefault();
             var reconquest = regain is not null;
-            if ((regain ?? pick) is not { } p)
+            // 第 08-82 章（使用者：讓各宗教來搶稀少的聖地；CK3 的聖戰宣戰理由）：本國信仰的聖地被別的信仰握在別的勢力手裡、
+            // TempHolyWarReach 格內又打得贏，就以奪回聖地為目標（收復失地之後優先），宣戰機率再加 TempHolySiteWarBonusPercent%。
+            var sacred = !reconquest && !DemoTraits.Has(temper, DemoTrait.Cynical) && ctx.Faith(king) is { } own && ctx.HolySiteOf?.Invoke(own) is { } shrine
+                    && living.Contains(shrine) && tops[shrine] != king && ctx.Faith(shrine) != own
+                    && !fighting.Contains(tops[shrine]) && !busy.Contains(shrine) && !busy.Contains(tops[shrine])
+                    && fold.StruggleOf(shrine) is null && !Struggling(tops[shrine])
+                    && (DemoTraits.Has(temper, DemoTrait.Deceitful) || !fold.WarTruce(king, tops[shrine], week))
+                    && members.Min(m => Distance(m, shrine)) <= TempHolyWarReach
+                    && RealmArmy(tops[shrine], lieges, living, id => ctx.KnownResidents(king, id)) is var shrineArmy && attack * 100 >= shrineArmy * need
+                ? ((int, int, long)?)(shrine, tops[shrine], shrineArmy) : null;
+            var crusade = sacred is not null;
+            if ((regain ?? sacred ?? pick) is not { } p)
                 continue;
             var (target, defender, army) = p;
             var holy = ctx.Faith(king) is { } f1 && ctx.Faith(target) is { } f2 && f1 != f2 && !DemoTraits.Has(temper, DemoTrait.Cynical); // 第 08-10h 章：多疑的不為信仰開戰
@@ -400,10 +414,12 @@ public static partial class DemoRealms
             // 第 08-22g 章：聖戰的加成依兩個信仰的敵意——同源（誤入歧途）一半、不同源（敵對）全額。
             var hostility = holy ? ctx.HostilityOf(ctx.Faith(king)!.Value, ctx.Faith(target)!.Value) : 0;
             var chance = TempConquestChancePercent + (foreign ? TempCultureWarBonusPercent : 0) + DemoTraits.WarChance(temper) + (reconquest ? TempReconquestBonusPercent : 0)
-                + (holy ? TempHolyWarBonusPercent * hostility / 2 * (DemoTraits.Has(temper, DemoTrait.Zealous) ? DemoTraits.TempZealousHolyWarTimes : 1) : 0);
+                + (holy ? TempHolyWarBonusPercent * hostility / 2 * (DemoTraits.Has(temper, DemoTrait.Zealous) ? DemoTraits.TempZealousHolyWarTimes : 1) : 0)
+                + (crusade ? TempHolySiteWarBonusPercent : 0); // 第 08-82 章
             if ((int)(Draw(rng, week, king, 5) % 100UL) >= chance)
                 continue;
-            var reason = reconquest ? "要收復失地" : holy ? "以信仰之名發動聖戰" : foreign ? "要把異族納入版圖" : "為了擴張領土"; // 第 08-22e 章
+            var reason = reconquest ? "要收復失地" : crusade ? $"以信仰之名發動聖戰，要奪回聖地{name(target)}" // 第 08-82 章
+                : holy ? "以信仰之名發動聖戰" : foreign ? "要把異族納入版圖" : "為了擴張領土"; // 第 08-22e 章
             if (attack * 100 >= army * DemoTraits.SurrenderPercent(ctx.Leader?.Invoke(fold.Seat(defender))?.Traits ?? DemoTrait.None, TempSurrenderPercent)) // 第 08-10h 章：堅毅、軟弱
             {
                 // 第 08-19i 章：兵力懸殊（五倍以上）就不戰而降，不打一場沒有懸念的仗。

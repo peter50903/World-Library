@@ -701,7 +701,7 @@ public partial class ObserverRoot
         _mapFaithButton.EmitSignal(BaseButton.SignalName.Pressed);
         if (_hexMap.MapMode != DemoHexMap.Mode.Faith
             || _world.Sites.Settlements.Any(s => _hexMap.FaithOf.GetValueOrDefault(s.Id) != (_world.Culture.Faith.MainFaithOf(s.Id) ?? 0))
-            || _world.Culture.Faith.Faiths.Any(f => f.ExtinctWeek == 0 && !_hexMap.HolySites.Contains(f.FounderSettlementId)))
+            || _world.Culture.Faith.Faiths.Any(f => f.ExtinctWeek == 0 && !_hexMap.HolySites.Contains(f.HolySite)))
             fail("faith map mode does not show Core's faith.");
         _mapTerrainButton.EmitSignal(BaseButton.SignalName.Pressed);
         if (_hexMap.MapMode != DemoHexMap.Mode.Terrain)

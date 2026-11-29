@@ -220,7 +220,7 @@ public sealed partial class DemoObserverWorld
                || shares.Any(x => x.Permille <= 0 || (x.CultureId != 0 && !faithIds.Contains(x.CultureId)))
                || shares.Select(x => x.CultureId).Distinct().Count() != shares.Count;
         if (faithIds.Count != faith.Faiths.Count || faith.Faiths.Any(f => f.Id < 1 || f.Tenets is null || f.Doctrines is null || string.IsNullOrWhiteSpace(f.Name)
-                || sites.Settlements.All(s => s.Id != f.FounderSettlementId))
+                || sites.Settlements.All(s => s.Id != f.FounderSettlementId) || sites.Settlements.All(s => s.Id != f.HolySite))
             || faith.Settlements.Any(x => sites.Settlements.All(s => s.Id != x.SettlementId) || BadFaith(x.Shares))
             || faith.Settlements.Select(x => x.SettlementId).Distinct().Count() != faith.Settlements.Count
             || faith.Batches.Any(x => BadFaith(x.Shares))
