@@ -316,7 +316,8 @@ public partial class DemoHexMap
     private void BuildGroupLabels()
     {
         _labels = new List<GroupLabel>();
-        if (_provinces is null || World is null || _mode is not (Mode.Realm or Mode.Terrain or Mode.Culture or Mode.Faith))
+        // 第 08-70 章（使用者 2026-11-29：地形模式就不用顯示國家名稱）：地形模式只看山川，不寫勢力名。
+        if (_provinces is null || World is null || _mode is not (Mode.Realm or Mode.Culture or Mode.Faith))
             return;
         var byGroup = new Dictionary<long, HashSet<Vector2I>>();
         var provincesOf = new Dictionary<long, HashSet<int>>();
