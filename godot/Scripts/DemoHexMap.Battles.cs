@@ -111,7 +111,19 @@ public partial class DemoHexMap
             var at = ScreenOf(start, radius, mark.Place) - new Vector2(0f, radius * 0.9f);
             if (!OnScreen(at, radius))
                 continue;
+            // 第 08-80 章（使用者：看不出哪裡在討伐、戰況如何）：一週內的交戰留著——從出兵地拉一條同色虛線，
+            // ⚔ 下寫「討伐／襲擊／叛亂 −死傷」，顏色分誰打誰（人討伐怪物＝藍、怪物打人＝紅、叛亂＝金）。
+            if (mark.From is { } src && World.Contains(src.Column, src.Row))
+            {
+                var origin = ScreenOf(start, radius, src);
+                if (origin.DistanceTo(at) > radius * 0.5f)
+                {
+                    DrawDashedLine(origin, at, new Color(KindColor(mark.Kind), 0.6f), Math.Max(1.5f, radius * 0.05f), Math.Max(5f, radius * 0.18f));
+                    DrawOriginFlag(origin, KindColor(mark.Kind));
+                }
+            }
             DrawSwords(font, at, 13, mark.Kind, 0.85f);
+            DrawTag(font, at + new Vector2(0f, 17f), $"{KindWord(mark)}{(mark.Deaths > 0 ? $" −{mark.Deaths}" : "")}", KindColor(mark.Kind));
         }
         foreach (var (mark, startMs) in _battles)
         {
@@ -125,7 +137,7 @@ public partial class DemoHexMap
             var origin = mark.From is { } src && World.Contains(src.Column, src.Row) ? ScreenOf(start, radius, src) : (Vector2?)null;
             if (origin is { } o && o.DistanceTo(place) > radius * 0.5f)
             {
-                DrawWarArrow(o, place, radius, Math.Min(1f, t * 2.5f));
+                DrawWarArrow(o, place, radius, Math.Min(1f, t * 2.5f), KindColor(mark.Kind)); // 第 08-80 章：顏色分誰打誰
                 // 第 08-28 章：怪物（襲擊、獸潮）或士兵（討伐、戰爭）的棋子沿著箭頭走到戰場，到了就停在戰場旁。
                 var kind = mark.Kind switch
                 {
@@ -141,6 +153,37 @@ public partial class DemoHexMap
             if (mark.Deaths > 0)
                 DrawString(font, place + new Vector2(radius * 0.3f, -radius * 0.2f), $"-{mark.Deaths}", HorizontalAlignment.Left, -1, 15, new Color(1f, 0.3f, 0.2f));
         }
+    }
+
+    /// <summary>第 08-80 章：交戰的顏色——人討伐怪物＝藍、怪物襲擊與獸潮＝紅、叛亂＝金、征服戰爭（野戰）＝鋼藍。</summary>
+    private static Color KindColor(DemoSettlementEventKind kind) => kind switch
+    {
+        DemoSettlementEventKind.MonsterHunt => new Color(0.36f, 0.62f, 0.98f),
+        DemoSettlementEventKind.SecessionBattle => new Color(1f, 0.80f, 0.30f),
+        DemoSettlementEventKind.ConquestBattle => new Color(0.55f, 0.78f, 1f),
+        _ => new Color(0.92f, 0.22f, 0.16f)
+    };
+
+    /// <summary>第 08-80 章：交戰標記下的一兩個字。</summary>
+    private static string KindWord(BattleMark mark) => mark.Kind switch
+    {
+        DemoSettlementEventKind.MonsterHunt => mark.Label.Contains("遠征", StringComparison.Ordinal) ? "遠征" : "討伐",
+        DemoSettlementEventKind.MonsterRaid => "怪物襲擊",
+        DemoSettlementEventKind.MonsterSwarm => "獸潮",
+        DemoSettlementEventKind.SecessionBattle => "叛亂",
+        DemoSettlementEventKind.ConquestBattle => mark.Label == "野戰" ? "野戰" : "交戰",
+        _ => "交戰"
+    };
+
+    /// <summary>第 08-80 章：出兵地的小旗（旗桿＋三角旗，顏色同交戰）。</summary>
+    private void DrawOriginFlag(Vector2 at, Color color)
+    {
+        var foot = at + new Vector2(6f, -4f);
+        var top = foot - new Vector2(0f, 18f);
+        DrawLine(foot, top, new Color(0.12f, 0.08f, 0.04f, 0.95f), 2.5f);
+        var flag = new[] { top, top + new Vector2(11f, 3.5f), top + new Vector2(0f, 7f) };
+        DrawColoredPolygon(flag, color);
+        DrawPolyline(new[] { flag[0], flag[1], flag[2], flag[0] }, new Color(0.10f, 0.07f, 0.04f, 0.9f), 1f);
     }
 
     /// <summary>⚔ 標記（深色底圓＋字）；怪物相關是紅色，脫離抗爭是金色，征服戰爭是鋼藍色（第 08-19e 章）。</summary>
@@ -164,12 +207,12 @@ public partial class DemoHexMap
     }
 
     /// <summary>第 08-20f 章：戰爭箭頭（紅色粗線＋箭頭，<paramref name="grow"/>＝畫到幾成，動畫一開始從出發點長出去）。</summary>
-    private void DrawWarArrow(Vector2 from, Vector2 to, float radius, float grow)
+    private void DrawWarArrow(Vector2 from, Vector2 to, float radius, float grow, Color? color = null)
     {
         var dir = (to - from).Normalized();
         var tip = from + (to - from) * grow - dir * radius * 0.35f;
         var width = Math.Max(3f, radius * 0.12f);
-        var red = new Color(0.82f, 0.10f, 0.08f, 0.9f);
+        var red = color is { } c ? new Color(c, 0.9f) : new Color(0.82f, 0.10f, 0.08f, 0.9f);
         DrawLine(from, tip, new Color(0f, 0f, 0f, 0.5f), width + 3f);
         DrawLine(from, tip, red, width);
         var side = new Vector2(-dir.Y, dir.X) * width * 2f;

@@ -66,6 +66,7 @@ public partial class ObserverRoot
         DemoSettlementEventKind.DungeonAppeared => ("⚔", $"{e.SettlementName}附近出現了地下城", true),
         DemoSettlementEventKind.MonsterSwarm => ("☠", DemoPlayerDetail.Clean(e.Cause), true), // 第 12-2h 章：獸潮
         DemoSettlementEventKind.SwarmSetOut => ("☠", DemoPlayerDetail.Clean(e.Cause), true), // 第 08-51 章：獸潮出巢的預警
+        DemoSettlementEventKind.ExpeditionSetOut => ("⚔", DemoPlayerDetail.Clean(e.Cause), false), // 第 08-80 章：遠征出發也通知
         DemoSettlementEventKind.DungeonCleared => ("★", DemoPlayerDetail.Clean(e.Cause), false), // 第 08-51 章：地下城被殺光
         DemoSettlementEventKind.SecessionArmed => ("⚔", DemoPlayerDetail.Clean(e.Cause), true),
         DemoSettlementEventKind.SecessionPeaceful => ("✊", DemoPlayerDetail.Clean(e.Cause), false),

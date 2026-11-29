@@ -472,6 +472,7 @@ public partial class ObserverRoot : Control
         BuildTimeControls();
         BuildToolbar(scenarioBox, saveBox, sidebarScroll);
         BuildLetters(); // 第 08-18i 章：重大事件通知
+        BuildConflictCards(); // 第 08-80 章：左上角進行中的衝突
         BuildAudio();
         _hud.Resized += ApplyHudLayout;
         ApplyHudLayout();
@@ -1579,6 +1580,7 @@ public partial class ObserverRoot : Control
         RefreshLegend(); // 第 08-18i 章：地圖模式圖例
         Part("Legend"); // 第 08-52 章：面板拆開量
         RefreshLetters(); // 第 08-18i 章：重大事件通知
+        RefreshConflictCards(); // 第 08-80 章
         RefreshTracked(); // 第 08-18i 章：追蹤清單
         Part("Letters");
         // 第 08-21 章（使用者 2026-11-17：巨大地圖超級卡）：實際遊玩時右側清單只在看得到時更新（換到該分頁時補上）。

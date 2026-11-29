@@ -69,7 +69,7 @@ public partial class DemoHexMap
     /// <summary>【TEMP】軍旗大小（像素）、比分條寬度、斜線間距（格半徑的倍數）。</summary>
     private const float TempBannerSize = 14f, TempScoreBarWidth = 52f;
 
-    private Color FrontColor(WarFront front, bool attacker)
+    public Color FrontColor(WarFront front, bool attacker)
         => attacker
             ? (front.RebelsAttack && front.RebelColor is { } rebel ? rebel : RealmColor(front.AttackerRealm))
             : (!front.RebelsAttack && front.RebelColor is { } rebels ? rebels : RealmColor(front.DefenderRealm));
@@ -188,6 +188,9 @@ public partial class DemoHexMap
             DrawArmyToken(font, place + new Vector2(ring * 0.75f, 6f), defenderColor, front.DefenderArmy, TokenKind.Army, 0.85f);
         }
         DrawBattleBadge(font, front, status, target, attackerColor, defenderColor); // 第 08-79 章
+        // 第 08-80 章：出兵的首都插一面攻方色小旗（看得出是誰宣戰）。
+        if (World!.Contains(front.From.Column, front.From.Row))
+            DrawOriginFlag(ScreenOf(start, radius, front.From), attackerColor);
     }
 
     /// <summary>【TEMP】第 08-79 章：戰鬥徽章的半徑（像素）。</summary>
@@ -417,7 +420,7 @@ public partial class DemoHexMap
             .FirstOrDefault() ?? BattlefieldTip(column, row);
 
     /// <summary>第 08-46 章：戰況一句話。</summary>
-    private static string Stage(WarFront f) => f.Status switch
+    public static string Stage(WarFront f) => f.Status switch
     {
         { Stage: DemoWarStage.Marching } s => $"行軍中（還要 {s.MarchLeft} 週到城下）",
         { Stage: DemoWarStage.Besieging, SiegeNeed: > 0 } s => $"圍城中（{s.SiegeDone}/{s.SiegeNeed} 週）" + (f.Holdings.Count > 0 ? $"｜已再佔 {f.Holdings.Count} 座" : ""),
