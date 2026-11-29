@@ -140,7 +140,7 @@ public partial class ObserverRoot
         var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
         column.AddThemeConstantOverride("separation", 2);
         row.AddChild(column);
-        column.AddChild(CardLabel(card.Title, 13, new Color(0.98f, 0.88f, 0.60f)));
+        column.AddChild(ConflictText(card.Title, 13, new Color(0.98f, 0.88f, 0.60f)));
         if (card.Share is { } share)
         {
             var bar = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new Vector2(0, 5) };
@@ -151,11 +151,11 @@ public partial class ObserverRoot
                 SizeFlagsStretchRatio = Math.Max(0.02f, 1f - share), CustomMinimumSize = new Vector2(0, 5) });
             column.AddChild(bar);
         }
-        column.AddChild(CardLabel(card.Status, 12, new Color(0.90f, 0.86f, 0.78f)));
+        column.AddChild(ConflictText(card.Status, 12, new Color(0.90f, 0.86f, 0.78f)));
         return panel;
     }
 
-    private static Label CardLabel(string text, int size, Color color)
+    private static Label ConflictText(string text, int size, Color color)
     {
         var label = new Label { Text = text, MouseFilter = MouseFilterEnum.Ignore, ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
         label.AddThemeFontSizeOverride("font_size", size);
