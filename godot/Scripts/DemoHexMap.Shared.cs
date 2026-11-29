@@ -252,6 +252,30 @@ public partial class DemoHexMap
         player.Play();
     }
 
+    /// <summary>
+    /// 第 08-73 章（使用者 2026-11-29：點擊暫停了，畫面上的小東西（船隻、軍隊指示物）不應該可以動）：
+    /// 地圖動畫時鐘——船、軍隊與怪物棋子、商隊、行軍與航線虛線、戰鬥動畫都照它走；暫停時停住，繼續時接著走（不會跳一大段）。
+    /// 選取與滿員地下城的閃動、通知淡出照真實時間（CK3 暫停時畫面上的單位也不動，只有介面提示會閃）。
+    /// </summary>
+    public bool AnimationPaused { get; set; }
+
+    private ulong _animMs, _animRealMs;
+
+    /// <summary>地圖動畫時鐘（毫秒）；暫停時不前進。</summary>
+    public ulong AnimMs
+    {
+        get
+        {
+            var real = Time.GetTicksMsec();
+            if (_animRealMs == 0UL)
+                _animMs = real;
+            else if (!AnimationPaused)
+                _animMs += real - _animRealMs;
+            _animRealMs = real;
+            return _animMs;
+        }
+    }
+
     /// <summary>【TEMP】有東西在動時，最快幾毫秒重畫一次。</summary>
     public const ulong TempAnimateEveryMs = 66;
 

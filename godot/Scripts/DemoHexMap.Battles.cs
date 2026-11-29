@@ -40,7 +40,7 @@ public partial class DemoHexMap
                 _battleMarksPrimed = false;
             }
             _battleMarks = value;
-            var now = Time.GetTicksMsec();
+            var now = AnimMs; // 第 08-73 章：暫停時停住
             var sounded = false;
             foreach (var mark in value)
             {
@@ -96,7 +96,7 @@ public partial class DemoHexMap
     {
         if (World is null)
             return;
-        var now = Time.GetTicksMsec();
+        var now = AnimMs; // 第 08-73 章：暫停時停住
         _battles.RemoveAll(x => now > x.StartMs && now - x.StartMs > TempBattleMs);
         var font = ThemeDB.FallbackFont;
         var playing = _battles.Select(x => x.Mark.EventId).ToHashSet();

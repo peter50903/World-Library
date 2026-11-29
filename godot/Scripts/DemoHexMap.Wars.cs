@@ -46,7 +46,7 @@ public partial class DemoHexMap
                 _frontsPrimed = false;
             }
             _warFronts = value;
-            var now = Time.GetTicksMsec();
+            var now = AnimMs; // 第 08-73 章：暫停時停住
             foreach (var front in value)
                 if (!_frontSeenMs.ContainsKey(front.Key))
                     _frontSeenMs[front.Key] = _frontsPrimed ? now : 0UL; // 讀檔或換世界時已經在打的不重播
@@ -61,7 +61,7 @@ public partial class DemoHexMap
 
     /// <summary>某條戰線的攻方行軍到了幾成（0～1；舊的戰線＝1）。</summary>
     private float MarchProgress(int key)
-        => _frontSeenMs.TryGetValue(key, out var seen) && seen > 0UL ? Math.Min(1f, (Time.GetTicksMsec() - seen) / (float)TempMarchMs) : 1f;
+        => _frontSeenMs.TryGetValue(key, out var seen) && seen > 0UL ? Math.Min(1f, (AnimMs - seen) / (float)TempMarchMs) : 1f;
 
     /// <summary>【TEMP】軍旗大小（像素）、比分條寬度、斜線間距（格半徑的倍數）。</summary>
     private const float TempBannerSize = 14f, TempScoreBarWidth = 52f;
@@ -79,7 +79,7 @@ public partial class DemoHexMap
 
     private Vector2 ArmyScreen(WarFront front, DemoWarStatus status, Vector2 start, float radius)
     {
-        var now = Time.GetTicksMsec();
+        var now = AnimMs; // 第 08-73 章：暫停時停住
         if (!_armyMoves.TryGetValue(front.Key, out var move) || move.To != status.ArmyAt)
         {
             var from = _armyMoves.TryGetValue(front.Key, out var old) ? old.To : status.ArmyAt;
@@ -236,7 +236,7 @@ public partial class DemoHexMap
         if (World is null || WarFronts.Count == 0)
             return;
         var font = ThemeDB.FallbackFont;
-        var seconds = Time.GetTicksMsec() / 1000f;
+        var seconds = AnimMs / 1000f; // 第 08-73 章：暫停時停住
         foreach (var front in WarFronts)
         {
             if (front.Status is { } status && World.Contains(front.Target.Column, front.Target.Row))
