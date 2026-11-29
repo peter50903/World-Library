@@ -60,7 +60,11 @@ public partial class DemoHexMap
     private StyleBoxTexture? _tipStyle;
     private bool _tipStyleTried;
 
-    /// <summary>ui_tooltip 的深色金邊底框（只取框的部分，下方的尖角不拉伸）；沒有素材回傳 null。</summary>
+    /// <summary>
+    /// ui_tooltip 的深色金邊底框（只取框的部分，下方的尖角不拉伸）；沒有素材回傳 null。
+    /// 第 08-69 章（使用者 2026-11-29：文字外框無法完全蓋住文字）：原本取的範圍（18,21 起 64×50）上面多了 12 列透明、下面帶到尖角，
+    /// 九宮格把透明的那幾列當成上邊框，金框整個往下移，標題露在框外；改成素材裡框真正的範圍（21,33 起 54×31，由不透明像素量出）。
+    /// </summary>
     private StyleBoxTexture? TipStyle()
     {
         if (_tipStyleTried)
@@ -70,20 +74,36 @@ public partial class DemoHexMap
             _tipStyle = ArtAssets.Track(new StyleBoxTexture
             {
                 Texture = texture,
-                RegionRect = new Rect2(18f, 21f, 64f, 50f), // 【TEMP】素材框的範圍
-                TextureMarginLeft = 8, TextureMarginRight = 8, TextureMarginTop = 8, TextureMarginBottom = 8,
-                ContentMarginLeft = 10, ContentMarginRight = 10, ContentMarginTop = 6, ContentMarginBottom = 6
+                RegionRect = new Rect2(21f, 33f, 54f, 31f), // 【TEMP】素材框的範圍（第 08-69 章量過）
+                TextureMarginLeft = 6, TextureMarginRight = 6, TextureMarginTop = 6, TextureMarginBottom = 6,
+                ContentMarginLeft = 12, ContentMarginRight = 12, ContentMarginTop = 8, ContentMarginBottom = 9
             });
         return _tipStyle;
+    }
+
+    /// <summary>
+    /// 第 08-69 章：地圖的滑鼠提示只有一層框——提示視窗本身（TooltipPanel）換成金邊底框、字是淺色，
+    /// 自訂提示的內容不再另外包一層框（原本外面是系統的深色方塊、裡面是金框，兩層對不齊）。
+    /// </summary>
+    private void ApplyTooltipTheme()
+    {
+        var theme = ArtAssets.Track(new Theme());
+        theme.SetStylebox("panel", "TooltipPanel", (StyleBox?)TipStyle() ?? ArtAssets.Track(new StyleBoxFlat
+        {
+            BgColor = new Color(0.10f, 0.08f, 0.06f, 0.95f), BorderColor = new Color(0.62f, 0.50f, 0.26f),
+            BorderWidthLeft = 1, BorderWidthRight = 1, BorderWidthTop = 1, BorderWidthBottom = 1,
+            ContentMarginLeft = 10, ContentMarginRight = 10, ContentMarginTop = 6, ContentMarginBottom = 6
+        }));
+        theme.SetColor("font_color", "TooltipLabel", new Color(0.95f, 0.93f, 0.88f));
+        Theme = theme;
     }
 
     public override GodotObject? _MakeCustomTooltip(string forText)
     {
         if (_tipRows.Count == 0 || PixelParts.Texture(IcPeople) is null)
             return null; // 沒有圖示素材：照舊文字提示
-        var panel = new PanelContainer();
-        if (TipStyle() is { } style)
-            panel.AddThemeStyleboxOverride("panel", style);
+        var panel = new PanelContainer(); // 第 08-69 章：框由提示視窗本身畫（ApplyTooltipTheme），這裡不再包第二層
+        panel.AddThemeStyleboxOverride("panel", ArtAssets.Track(new StyleBoxEmpty()));
         var column = new VBoxContainer();
         column.AddThemeConstantOverride("separation", 2);
         panel.AddChild(column);
