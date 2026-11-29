@@ -77,9 +77,14 @@ public partial class DemoHexMap
             return "無主之地";
         string Name(int id) => Sites?.Settlements.FirstOrDefault(s => s.Id == id) is { } s && SettlementScale.TryGetValue(id, out var scale)
             ? DemoSettlementHistory.TitledName(s, scale.Item2) : $"#{id}";
+        // 第 08-77 章：寫出勢力的等級與臣屬數（王國／城市勢力／城鎮勢力…，CK3 的頭銜等級）。
+        var rank = Kingdoms.Contains(owner.RealmId) ? "王國"
+            : SettlementScale.TryGetValue(owner.RealmId, out var headScale) ? DemoSettlementHistory.TierName(headScale.Tier) + "勢力" : "勢力";
+        var vassals = Sites?.Settlements.Count(s => !s.IsRuin && s.Id != owner.RealmId && Territory.RealmOf(s.Id) == owner.RealmId) ?? 0;
+        var realm = $"{rank}·臣屬 {vassals} 個聚落";
         return owner.RealmId == owner.SettlementId
-            ? $"{Name(owner.SettlementId)}的勢力範圍"
-            : $"{Name(owner.SettlementId)}的勢力範圍（隸屬於{Name(Territory.LiegeOf(owner.SettlementId) ?? owner.RealmId)}，最上層：{Name(owner.RealmId)}）";
+            ? $"{Name(owner.SettlementId)}的勢力範圍（{realm}）"
+            : $"{Name(owner.SettlementId)}的勢力範圍（隸屬於{Name(Territory.LiegeOf(owner.SettlementId) ?? owner.RealmId)}，最上層：{Name(owner.RealmId)}，{realm}）";
     }
 
     /// <summary>

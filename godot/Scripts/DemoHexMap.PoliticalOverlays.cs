@@ -306,8 +306,12 @@ public partial class DemoHexMap
 
     private string? GroupName(long group) => _mode switch
     {
-        Mode.Realm or Mode.Terrain => Sites?.Settlements.FirstOrDefault(s => s.Id == group)?.Name is { } name
-            ? (Kingdoms.Contains((int)group) ? name + "王國" : name) : null, // 第 08-24 章：王國寫「某某王國」
+        // 第 08-24 章：王國寫「某某王國」；第 08-77 章（使用者 2026-11-29：除了王國之外看不出是村、鎮還是城）：
+        // 其他勢力寫帶層級的名字「某某城」「某某鎮」（CK3 的伯國、公國名也帶頭銜等級）。
+        Mode.Realm or Mode.Terrain => Sites?.Settlements.FirstOrDefault(s => s.Id == group) is { } head
+            ? (Kingdoms.Contains((int)group) ? head.Name + "王國"
+                : SettlementScale.TryGetValue(head.Id, out var headScale) ? DemoSettlementHistory.TitledName(head, headScale.Tier) : head.Name)
+            : null,
         // 第 08-71 章（使用者 2026-11-29：家系模式應該像勢力模式那樣看得到家系名稱）：寫「某某家系」（祖先聚落的名字）。
         Mode.Lineage => Sites?.Settlements.FirstOrDefault(s => s.Id == group)?.Name is { } root ? root + "家系" : null,
         Mode.Culture => CultureNames.TryGetValue((int)group, out var c) ? c : null,
@@ -514,7 +518,7 @@ public partial class DemoHexMap
                 DrawCircle(center, 2.1f, TempPlateFill);
                 continue;
             }
-            DrawMedallion(center, radius, tier, capital);
+            DrawMedallion(center, radius, tier, capital, Kingdoms.Contains(site.Id));
             _plateHits.Add((new Rect2(center - new Vector2(radius, radius), new Vector2(radius, radius) * 2f).Grow(3f), site.Id));
             if (far)
                 continue;
@@ -543,7 +547,7 @@ public partial class DemoHexMap
     }
 
     /// <summary>聚落徽章：深藍圓底、金邊，中間是層級的圖形（帳篷、房子、塔、城堡）；勢力首都頭上一頂王冠。</summary>
-    private void DrawMedallion(Vector2 c, float r, DemoSettlementTier tier, bool capital)
+    private void DrawMedallion(Vector2 c, float r, DemoSettlementTier tier, bool capital, bool kingdom = true)
     {
         DrawCircle(c + new Vector2(0f, 1.5f), r + 1.5f, new Color(0f, 0f, 0f, 0.35f));
         DrawCircle(c, r + 1.2f, TempPlateGold);
@@ -577,8 +581,21 @@ public partial class DemoHexMap
         }
         if (!capital)
             return;
-        // 王冠。
         var top = c - new Vector2(0f, r + 2f);
+        if (!kingdom)
+        {
+            // 第 08-77 章：不是王國的勢力之首頭上插一面小旗（王冠只給王國，CK3 的頭銜等級一眼分得出）。
+            var h = r * 1.15f;
+            var gold = new Color(0.95f, 0.78f, 0.30f);
+            var edge = new Color(0.35f, 0.22f, 0.06f);
+            DrawLine(top + new Vector2(-r * 0.2f, 0f), top + new Vector2(-r * 0.2f, -h), edge, 2.2f);
+            DrawLine(top + new Vector2(-r * 0.2f, 0f), top + new Vector2(-r * 0.2f, -h), gold, 1.2f);
+            var flag = new[] { top + new Vector2(-r * 0.2f, -h), top + new Vector2(r * 0.75f, -h * 0.78f), top + new Vector2(-r * 0.2f, -h * 0.52f) };
+            DrawColoredPolygon(flag, gold);
+            DrawPolyline(new[] { flag[0], flag[1], flag[2], flag[0] }, edge, 1f);
+            return;
+        }
+        // 王冠。
         var w = r * 0.9f;
         DrawColoredPolygon(new[]
         {
