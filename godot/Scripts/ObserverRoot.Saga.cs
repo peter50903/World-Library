@@ -116,7 +116,8 @@ public partial class ObserverRoot
                 var text = code[year.Length..];
                 var mark = key ? $"[color={SagaGold}]◆[/color] " : "　";
                 var color = key ? SagaKey : SagaInk;
-                body.Add($"{mark}[color={SagaYear}][b]第 {year.Groups[1].Value} 年[/b][/color]　[color={color}]{(key ? "[b]" + text + "[/b]" : text)}[/color]");
+                // 第 08-74 章（使用者 2026-11-29：粗體難以辨識）：重大事件不再整句粗體，只靠 ◆ 與深色字區分（CK3 史書也只強調名字、不整句加粗）。
+                body.Add($"{mark}[color={SagaYear}][b]第 {year.Groups[1].Value} 年[/b][/color]　[color={color}]{text}[/color]");
                 continue;
             }
             var label = System.Text.RegularExpressions.Regex.Match(code, "^　([^：\\[]{1,8})：");

@@ -99,6 +99,7 @@ public partial class ObserverRoot
         var theme = ArtAssets.Track(new Theme());
         theme.SetColor("font_color", "Label", TempInk);
         theme.SetColor("default_color", "RichTextLabel", TempInk);
+        theme.SetFont("bold_font", "RichTextLabel", UiFonts.Bold); // 第 08-74 章：真正的粗體中文字，不再描粗糊掉
         theme.SetColor("font_color", "CheckBox", TempInk);
         theme.SetColor("font_hover_color", "CheckBox", TempInk);
         theme.SetColor("font_pressed_color", "CheckBox", TempInk);
@@ -419,6 +420,7 @@ public partial class ObserverRoot
             ContentMarginLeft = 10, ContentMarginRight = 10, ContentMarginTop = 8, ContentMarginBottom = 8
         }));
         var readable = ArtAssets.Track(new Theme());
+        readable.SetFont("bold_font", "RichTextLabel", UiFonts.Bold); // 第 08-74 章
         readable.SetColor("font_color", "Label", TempDetailInk);
         readable.SetFontSize("font_size", "Label", TempDetailFontSize);
         readable.SetColor("font_color", "Button", TempDetailInk);
