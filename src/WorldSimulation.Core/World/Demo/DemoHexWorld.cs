@@ -48,10 +48,14 @@ public enum DemoMapSize
     Medium = 1,
     Large = 2,
     /// <summary>第 08-13 章第 5 節（試玩回饋三：世界太小）。</summary>
-    Huge = 3
+    Huge = 3,
+    /// <summary>第 08-68 章（使用者 2026-11-29：除了巨大世界之外的世界尺寸都太小）：玩家的「小」48×32。</summary>
+    Wide = 4,
+    /// <summary>第 08-68 章：玩家的「大」100×68。</summary>
+    Vast = 5
 }
 
-/// <summary>第 07-1 章 c 節【TEMP】地圖尺寸：小 12×8、中 24×16、大 48×32；第 08-13 章：巨大 96×64。</summary>
+/// <summary>第 07-1 章 c 節【TEMP】地圖尺寸：小 12×8、中 24×16、大 48×32；第 08-13 章：巨大 96×64；第 08-68 章：玩家選單改成小 48×32、中 72×48、大 100×68、巨大 128×88。</summary>
 public static class DemoMapSizes
 {
     public static (int Columns, int Rows) Dimensions(DemoMapSize size) => size switch
@@ -61,14 +65,24 @@ public static class DemoMapSizes
         // 第 08-20h 章（使用者 2026-11-15：除了巨大之外放不下三個國家，一國至少五座城鎮）：大 48×32 → 72×48、巨大 96×64 → 128×88。
         DemoMapSize.Large => (72, 48),
         DemoMapSize.Huge => (128, 88),
+        DemoMapSize.Wide => (48, 32),
+        DemoMapSize.Vast => (100, 68),
         _ => throw new ArgumentOutOfRangeException(nameof(size))
     };
+
+    /// <summary>
+    /// 第 08-68 章：玩家建立世界時選的四種（小 48×32、中 72×48、大 100×68、巨大 128×88；參考文明帝國 6 的決鬥 44×26～超大 106×66）。
+    /// 舊的小 12×8、中 24×16 只留給測試與 TEMP 冒煙情境，不出現在選單。
+    /// </summary>
+    public static IReadOnlyList<DemoMapSize> Player { get; } = new[] { DemoMapSize.Wide, DemoMapSize.Large, DemoMapSize.Vast, DemoMapSize.Huge };
 
     public static string Name(DemoMapSize size) => size switch
     {
         DemoMapSize.Small => "小",
         DemoMapSize.Medium => "中",
-        DemoMapSize.Large => "大",
+        DemoMapSize.Wide => "小", // 第 08-68 章：玩家選單的四種是小、中、大、巨大（舊的小、中只在測試出現，名字照舊）
+        DemoMapSize.Large => "中",
+        DemoMapSize.Vast => "大",
         DemoMapSize.Huge => "巨大",
         _ => throw new ArgumentOutOfRangeException(nameof(size))
     };
