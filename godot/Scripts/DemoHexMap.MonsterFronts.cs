@@ -8,17 +8,15 @@ namespace WorldSimulation.GodotClient;
 /// 遠征軍的棋子沿虛線一週一週走向地下城，到了守在地下城旁，上方寫「遠征軍攻到第 2/3 層」與層數格；
 /// 獸潮的怪物棋子從地下城走向被盯上的聚落（紅色虛線、「獸潮→某村・還要 2 週」）；
 /// 怪物地盤變大（新佔的格閃紅）或縮小（收復的格閃金）時閃一下。只改畫面。
+/// 第 08-63 章（使用者 2026-11-29：地下城的圈圈看不懂、很醜）：拿掉地盤變化的閃圈——CK3 土地易手時地圖直接換色、不另外閃；
+/// 地盤本身的暗紅斜紋就看得出變大變小。
 /// </summary>
 public partial class DemoHexMap
 {
-    /// <summary>【TEMP】遠征軍與獸潮的顏色、地盤變化閃多久（毫秒）、一次最多閃幾格。</summary>
+    /// <summary>【TEMP】遠征軍與獸潮的顏色。</summary>
     private static readonly Color TempExpeditionColor = new(0.42f, 0.64f, 0.95f), TempSwarmColor = new(0.88f, 0.22f, 0.30f);
-    private const float TempFlashMs = 2600f;
-    private const int TempMaxFlashes = 600;
 
     private readonly Dictionary<(long Cell, bool Swarm), (float From, float To, ulong Ms)> _tripMoves = new();
-    private readonly List<(DemoCellRef Cell, bool Taken, ulong Ms)> _flashes = new();
-    private HashSet<DemoCellRef> _monsterCells = new();
     private object? _flashWorld;
 
     private DemoSettlement? SiteOf(int id) => Sites?.Settlements.FirstOrDefault(s => s.Id == id);
@@ -53,26 +51,13 @@ public partial class DemoHexMap
         return Mathf.Lerp(move.From, move.To, Ease(t));
     }
 
-    /// <summary>每次換上新的怪物資料時，比對怪物地盤：新佔的格與收復的格記下來閃一下（換世界、第一次給時不閃）。</summary>
+    /// <summary>換了世界時清掉棋子的移動動畫（第 08-63 章起不再比對地盤閃格）。</summary>
     private void NoteTerritoryChanges()
     {
-        var now = MonsterNests.Where(n => !n.Dormant).SelectMany(n => n.Cells).ToHashSet();
-        if (!ReferenceEquals(_flashWorld, World))
-        {
-            _flashWorld = World;
-            _flashes.Clear();
-            _tripMoves.Clear();
-            _monsterCells = now;
+        if (ReferenceEquals(_flashWorld, World))
             return;
-        }
-        var ms = Time.GetTicksMsec();
-        foreach (var cell in now.Where(c => !_monsterCells.Contains(c)))
-            _flashes.Add((cell, true, ms));
-        foreach (var cell in _monsterCells.Where(c => !now.Contains(c)))
-            _flashes.Add((cell, false, ms));
-        if (_flashes.Count > TempMaxFlashes)
-            _flashes.RemoveRange(0, _flashes.Count - TempMaxFlashes);
-        _monsterCells = now;
+        _flashWorld = World;
+        _tripMoves.Clear();
     }
 
     /// <summary>層數格：攻下（打過）的層填滿遠征軍的顏色。</summary>
@@ -95,7 +80,6 @@ public partial class DemoHexMap
         _frontHits.Clear();
         if (World is null)
             return;
-        DrawTerritoryFlash(start, radius);
         if (MonsterNests.Count == 0)
             return;
         var font = ThemeDB.FallbackFont;
@@ -147,31 +131,6 @@ public partial class DemoHexMap
                 AddFrontHit(at, TempTokenHeight * 1.2f, nest);
                 DrawTag(font, at + new Vector2(0f, -TempTokenHeight * 1.2f - 8f), $"{(nest.AtSea ? "海怪潮" : "獸潮")}→{prey.Name}・還要 {Math.Max(1, wave.ArriveWeek - CurrentWeek)} 週", TempSwarmColor);
             }
-        }
-    }
-
-    /// <summary>怪物地盤的變化：新佔的格閃紅、收復的格閃金，慢慢淡去。</summary>
-    private void DrawTerritoryFlash(Vector2 start, float radius)
-    {
-        if (_flashes.Count == 0)
-            return;
-        var now = Time.GetTicksMsec();
-        _flashes.RemoveAll(f => now - f.Ms > TempFlashMs);
-        if (_flashes.Count == 0)
-            return;
-        _animatedOnScreen = true;
-        var size = Math.Max(3f, radius * 0.85f);
-        foreach (var (cell, taken, ms) in _flashes)
-        {
-            if (!World!.Contains(cell.Column, cell.Row))
-                continue;
-            var at = ScreenOf(start, radius, cell);
-            if (!OnScreen(at, radius))
-                continue;
-            var fade = 1f - (now - ms) / TempFlashMs;
-            var pulse = 0.6f + 0.4f * Mathf.Sin((now - ms) / 130f);
-            var color = taken ? new Color(0.95f, 0.18f, 0.22f) : new Color(1f, 0.85f, 0.35f);
-            DrawCircle(at, size, new Color(color, 0.45f * fade * pulse));
         }
     }
 
