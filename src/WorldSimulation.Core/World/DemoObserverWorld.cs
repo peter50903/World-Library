@@ -862,6 +862,16 @@ public sealed partial class DemoObserverWorld
             id => _sites.Settlements.Any(s => s.Id == id && !s.IsRuin) && _population.GetValueOrDefault(id) > 0,
             id => ChronicleOf(id).Tier, Defense);
 
+    /// <summary>第 08-79 章：一場征服戰爭本週交戰的雙方兵力與優勢加減（與週結算的交戰用同一組輸入）。</summary>
+    public DemoBattleOdds BattleOdds(DemoWar war)
+    {
+        ArgumentNullException.ThrowIfNull(war);
+        var leaders = Leaders();
+        return DemoRealms.Odds(war, WarStatus(war), Realms(), _sites, id => _population.GetValueOrDefault(id),
+            id => leaders.GetValueOrDefault(id)?.Traits ?? DemoTrait.None, Map,
+            id => _demography?.Representatives.FirstOrDefault(r => r.Role == DemoRepresentativeRole.Hero && r.SettlementId == id)?.Name, Defense);
+    }
+
     /// <summary>第 08-42 章：地下城在不在海上（地圖不變，算一次就記住）。</summary>
     private readonly Dictionary<long, bool> _seaDungeon = new();
 

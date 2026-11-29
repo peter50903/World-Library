@@ -100,8 +100,11 @@ public partial class DemoHexMap
         _battles.RemoveAll(x => now > x.StartMs && now - x.StartMs > TempBattleMs);
         var font = ThemeDB.FallbackFont;
         var playing = _battles.Select(x => x.Mark.EventId).ToHashSet();
+        // 第 08-79 章：征服戰爭目標上的週交戰併進戰鬥徽章（不另畫 ⚔ 與箭頭）；野戰照舊。
+        var merged = WarBattlePlaces();
+        bool Merged(BattleMark m) => m.Kind == DemoSettlementEventKind.ConquestBattle && m.Label != "野戰" && merged.Contains(m.Place);
         // 近兩週戰鬥的小標記（動畫播完後留著，看得出哪裡在打仗）。
-        foreach (var mark in _battleMarks.Where(m => m.Week >= CurrentWeek - 1 && !playing.Contains(m.EventId)))
+        foreach (var mark in _battleMarks.Where(m => m.Week >= CurrentWeek - 1 && !playing.Contains(m.EventId) && !Merged(m)))
         {
             if (!World.Contains(mark.Place.Column, mark.Place.Row))
                 continue;
@@ -112,7 +115,7 @@ public partial class DemoHexMap
         }
         foreach (var (mark, startMs) in _battles)
         {
-            if (now < startMs || !World.Contains(mark.Place.Column, mark.Place.Row))
+            if (now < startMs || !World.Contains(mark.Place.Column, mark.Place.Row) || Merged(mark))
                 continue;
             var t = (now - startMs) / (float)TempBattleMs;
             var place = ScreenOf(start, radius, mark.Place);

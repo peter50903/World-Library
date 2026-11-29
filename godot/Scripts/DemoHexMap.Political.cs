@@ -633,16 +633,18 @@ public partial class DemoHexMap
                 else if (nest.Cells.Contains(at))
                     _tipRows.Add((IcDungeon, $"{nest.Dungeon.Name}的怪物出沒（{nest.Monsters} 隻）"));
         var text = title;
-        if (BattleTip(cell.Column, cell.Row) is { Length: > 0 } battle)
-            text = battle + "\n" + text;
-        else if (WarTip(cell.Column, cell.Row) is { Length: > 0 } war)
+        // 第 08-79 章：征服戰爭的地點先寫戰況（週交戰已併進戰鬥徽章）。
+        if (WarTip(cell.Column, cell.Row) is { Length: > 0 } war)
             text = war + "\n" + text;
+        else if (BattleTip(cell.Column, cell.Row) is { Length: > 0 } battle)
+            text = battle + "\n" + text;
         if (MonsterFrontTip(cell.Column, cell.Row) is { Length: > 0 } front)
             text = front + "\n" + text; // 第 08-51 章：遠征軍、獸潮
         var meaning = ColorMeaning(home);
         // 第 08-76 章（使用者截圖 2026-11-29：大海的提示寫了兩行「無主之地」）：海上只寫「大海」，不加勢力列。
         if (site is not null || cell.Terrain != DemoTerrain.Water)
             _tipRows.Insert(0, (IcRealm, meaning));
+        AddWarRows(at); // 第 08-79 章：戰報
         return $"{text}\n{meaning}";
     }
 

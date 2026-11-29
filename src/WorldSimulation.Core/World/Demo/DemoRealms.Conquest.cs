@@ -207,27 +207,10 @@ public static partial class DemoRealms
     /// <summary>第 08-22b 章：攻方打這個目標時的地形（傷害百分比與說明；沒有地圖＝100%、沒有說明）。</summary>
     public static (int Percent, string Note) BattleTerrain(DemoHexWorld? map, DemoSettlement? attacker, DemoSettlement? target)
     {
-        if (map is null || attacker is null || target is null || !map.Contains(target.Column, target.Row))
-            return (100, "");
-        var percent = 100;
-        var notes = new List<string>();
-        switch (map.GetCell(target.Column, target.Row).Terrain)
-        {
-            case DemoTerrain.Hills:
-                percent = percent * TempHillsAttackPercent / 100;
-                notes.Add("據守丘陵");
-                break;
-            case DemoTerrain.Forest:
-                percent = percent * TempForestAttackPercent / 100;
-                notes.Add("據守森林");
-                break;
-        }
-        if (CrossesRiver(map, attacker.Column, attacker.Row, target.Column, target.Row))
-        {
-            percent = percent * TempRiverAttackPercent / 100;
-            notes.Add("攻方渡河");
-        }
-        return (percent, notes.Count == 0 ? "" : "（" + string.Join("、", notes) + "）");
+        // 第 08-79 章：各項地形抽到 TerrainFactors（畫面的戰報也用它），這裡依序相乘（與原本的算法相同）。
+        var factors = TerrainFactors(map, attacker, target);
+        var percent = factors.Aggregate(100, (v, f) => v * f.Percent / 100);
+        return (percent, factors.Count == 0 ? "" : "（" + string.Join("、", factors.Select(f => f.Label)) + "）");
     }
 
     /// <summary>兩格之間的直線（不含兩端）經過河流格。</summary>
