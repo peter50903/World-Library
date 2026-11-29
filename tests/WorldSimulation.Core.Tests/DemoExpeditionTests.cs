@@ -11,7 +11,7 @@ public sealed class DemoExpeditionTests
     [Fact]
     public void AnExpeditionMarchesThenAssaultsOneLayerAWeek()
     {
-        var world = new DemoObserverWorld(WorldRecipe.ForSeeds(1UL, null, DemoMapSize.Medium), DemoWeeklyTempConfig.LivingForagingSample);
+        var world = new DemoObserverWorld(WorldRecipe.ForSeeds(1UL, null, DemoMapSize.Large), DemoWeeklyTempConfig.LivingForagingSample); // 第 08-67 章：中地圖找不到陸路走得到、又離聚落 6～9 格的地方
         var sites = world.Sites.Settlements.Where(s => !s.IsRuin).ToList();
         // 同第 12-2e 節的遠征測試：地下城離每個聚落至少 6 格、最近的不超過 9 格（不會被襲擊，遠征軍到得了）。
         var spot = world.Map.Cells.Select(c => new DemoCellRef(c.Column, c.Row))
