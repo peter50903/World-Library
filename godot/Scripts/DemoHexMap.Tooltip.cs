@@ -42,7 +42,7 @@ public partial class DemoHexMap
         }
         if (Territory.Cells.TryGetValue(at, out var owner) && SiteName(owner.RealmId) is { } realm)
             _tipRows.Add((IcRealm, owner.RealmId == owner.SettlementId && VisibleSite(cell)?.Id == owner.SettlementId ? $"{realm}（勢力之首）" : $"{realm}的勢力"));
-        else if (VisibleSite(cell) is null)
+        else if (VisibleSite(cell) is null && cell.Terrain != DemoTerrain.Water) // 第 08-76 章：海上不寫「無主之地」
             _tipRows.Add((IcPlace, "無主之地"));
         foreach (var nest in MonsterNests)
             if (nest.Dungeon.Cell == at)

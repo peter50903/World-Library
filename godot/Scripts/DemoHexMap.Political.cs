@@ -640,7 +640,9 @@ public partial class DemoHexMap
         if (MonsterFrontTip(cell.Column, cell.Row) is { Length: > 0 } front)
             text = front + "\n" + text; // 第 08-51 章：遠征軍、獸潮
         var meaning = ColorMeaning(home);
-        _tipRows.Insert(0, (IcRealm, meaning));
+        // 第 08-76 章（使用者截圖 2026-11-29：大海的提示寫了兩行「無主之地」）：海上只寫「大海」，不加勢力列。
+        if (site is not null || cell.Terrain != DemoTerrain.Water)
+            _tipRows.Insert(0, (IcRealm, meaning));
         return $"{text}\n{meaning}";
     }
 
