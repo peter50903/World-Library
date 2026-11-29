@@ -317,17 +317,17 @@ public partial class ObserverRoot
         _toolDev = ToolButton(ArtAssets.UiDev, "開發", "開發資訊：世界狀態、本週帳目、糧食診斷、逐日推進與週結算文字（開發用）");
         _toolDev.Pressed += () => ToggleModal("dev");
         row.AddChild(_toolDev);
-        // 第 05-1 章：開發用的東西預設收起來（家系、知識兩個地圖模式與開發資訊），按「開發工具」才出現。
+        // 第 05-1 章：開發用的東西預設收起來（家系地圖模式與開發資訊），按「開發工具」才出現。
+        // 第 08-72 章（使用者 2026-11-29：不需要知識模式）：知識模式的按鈕一律不顯示（模式本身留給冒煙測試）。
         _mapLineageButton.Visible = false;
         _mapKnowledgeButton.Visible = false;
         _toolDev.Visible = false;
-        _devToolsToggle = ToolButton(ArtAssets.UiDevTools, "開發工具", "顯示／隱藏開發用的功能：家系與知識地圖模式、開發資訊");
+        _devToolsToggle = ToolButton(ArtAssets.UiDevTools, "開發工具", "顯示／隱藏開發用的功能：家系地圖模式、開發資訊");
         _devToolsToggle.ToggleMode = true;
         _devToolsToggle.SelfModulate = new Color(1, 1, 1, 0.5f); // 第 05-2 章：關閉時變暗（扁平圖示按鈕沒有按下底色）
         _devToolsToggle.Toggled += on =>
         {
             _mapLineageButton.Visible = on;
-            _mapKnowledgeButton.Visible = on;
             _toolDev.Visible = on;
             _devToolsToggle.SelfModulate = on ? Colors.White : new Color(1, 1, 1, 0.5f);
         };
