@@ -363,6 +363,8 @@ public partial class DemoHexMap : Control
     /// </summary>
     public override string _GetTooltip(Vector2 atPosition)
     {
+        if (TradeTip(atPosition) is { } trade) // 第 08-63 章：商路線上說明誰賣糧給誰
+            return trade;
         if (World is null || CellAt(atPosition) is not { } cell)
             return "";
         return PoliticalTooltip(cell);
