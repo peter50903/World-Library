@@ -22,6 +22,9 @@ public sealed record WarFront(int Key, string Label, DemoCellRef From, DemoCellR
 
     /// <summary>第 08-46 章：攻下目標後又佔領的聚落（政治地圖畫佔領斜紋）。</summary>
     public IReadOnlyList<int> Holdings { get; init; } = Array.Empty<int>();
+
+    /// <summary>第 08-79 章：本週交戰的雙方兵力與優勢加減（戰報提示用；null＝獨立戰爭、內戰）。</summary>
+    public DemoBattleOdds? Odds { get; init; }
 }
 
 /// <summary>
@@ -184,22 +187,121 @@ public partial class DemoHexMap
                 AddWarHit(place + new Vector2(-ring - 6f, 6f), TempTokenHeight * 0.75f, front.Key);
             DrawArmyToken(font, place + new Vector2(ring * 0.75f, 6f), defenderColor, front.DefenderArmy, TokenKind.Army, 0.85f);
         }
-        // 比分條（中間＝0，攻方色往右＝攻方佔上風）與分數。
+        DrawBattleBadge(font, front, status, target, attackerColor, defenderColor); // 第 08-79 章
+    }
+
+    /// <summary>【TEMP】第 08-79 章：戰鬥徽章的半徑（像素）。</summary>
+    private const float TempBattleBadgeRadius = 13f;
+
+    /// <summary>
+    /// 第 08-79 章（使用者 2026-11-29：交戰符號希望像 CK3 那樣看到更細節）：戰爭目標上方只留一個戰鬥徽章（原本的週交戰 ⚔ 與比分條合併）——
+    /// 圓章左右塗雙方勢力色、中間交叉雙劍；下方優劣條（中間＝0，攻方色往右＝攻方佔上風）；兩側寫「兵力（本週死傷）」；
+    /// 最下一行寫戰爭分數與階段。本週有交戰時外圈閃（照地圖動畫時鐘，暫停就停）。點下去看戰況（同 08-52）。
+    /// </summary>
+    private void DrawBattleBadge(Font font, WarFront front, DemoWarStatus status, Vector2 target, Color attackerColor, Color defenderColor)
+    {
         var score = front.Score ?? 0;
-        var bar = target - new Vector2(TempWarBarWidth / 2f, TempBannerSize * 2.9f);
-        var share = 0.5f + score / 200f;
+        var r = TempBattleBadgeRadius;
+        var center = target - new Vector2(0f, TempBannerSize * 3.6f);
+        var (attackLoss, defendLoss) = RecentLosses(front, status);
+        if (attackLoss + defendLoss > 0)
+        {
+            var beat = 0.5f + 0.5f * Mathf.Sin(AnimMs / 220f);
+            DrawArc(center, r + 3.5f + beat * 2f, 0f, Mathf.Tau, 32, new Color(1f, 0.55f, 0.25f, 0.45f + 0.4f * beat), 2f, true);
+        }
+        DrawCircle(center + new Vector2(0f, 1.5f), r + 2.5f, new Color(0f, 0f, 0f, 0.4f));
+        DrawCircle(center, r + 1.5f, TempPlateGold);
+        DrawHalfDisc(center, r, attackerColor.Darkened(0.35f), true);
+        DrawHalfDisc(center, r, defenderColor.Darkened(0.35f), false);
+        if (!DrawSymbol("b11_sym_battle", center, r * 1.75f, Colors.White))
+            DrawGlyphCentered(font, center, "⚔", 16, Colors.White, new Color(0f, 0f, 0f, 0.8f), 3);
+        var bar = center + new Vector2(-TempWarBarWidth / 2f, r + 6f);
+        var share = Mathf.Clamp(0.5f + score / 200f, 0f, 1f);
         DrawRect(new Rect2(bar - new Vector2(2f, 2f), new Vector2(TempWarBarWidth + 4f, 10f)), new Color(0.08f, 0.05f, 0.03f, 0.9f));
         DrawRect(new Rect2(bar, new Vector2(TempWarBarWidth * share, 6f)), attackerColor);
         DrawRect(new Rect2(bar + new Vector2(TempWarBarWidth * share, 0f), new Vector2(TempWarBarWidth * (1f - share), 6f)), defenderColor);
         DrawLine(bar + new Vector2(TempWarBarWidth / 2f, -2f), bar + new Vector2(TempWarBarWidth / 2f, 8f), new Color(1f, 1f, 1f, 0.8f), 1f);
-        // 圍城進度寫在分數旁（不壓到聚落名牌）；圍滿了但會戰落下風時攻不下（08-22a）。
-        var siegeText = status.Stage == DemoWarStage.Besieging && status.SiegeNeed > 0
-            ? (status.SiegeDone >= status.SiegeNeed && score < 0
-                ? $"｜圍城 {status.SiegeDone} 週・守軍頑抗，圍到 {status.SiegeNeed * DemoRealms.TempStarveTimes} 週糧盡" // 第 08-47 章
-                : $"｜圍城 {Math.Min(status.SiegeDone, status.SiegeNeed)}/{status.SiegeNeed} 週")
-            : "";
-        DrawTag(font, bar + new Vector2(TempWarBarWidth / 2f, -8f), $"⚔ {(score > 0 ? "+" : "")}{score}{siegeText}", new Color(0.95f, 0.85f, 0.55f));
-        _warHits.Add((new Rect2(bar - new Vector2(4f, 22f), new Vector2(TempWarBarWidth + 8f, 34f)), front.Key)); // 第 08-52 章：比分條與戰況字
+        DrawSideCount(font, bar + new Vector2(-7f, 3f), front.AttackerArmy, attackLoss, attackerColor, true);
+        DrawSideCount(font, bar + new Vector2(TempWarBarWidth + 7f, 3f), front.DefenderArmy, defendLoss, defenderColor, false);
+        DrawTag(font, bar + new Vector2(TempWarBarWidth / 2f, 17f), $"{(score > 0 ? "+" : "")}{score}｜{Stage(front)}", new Color(0.95f, 0.85f, 0.55f));
+        _warHits.Add((new Rect2(center - new Vector2(TempWarBarWidth / 2f + 44f, r + 4f), new Vector2(TempWarBarWidth + 88f, r * 2f + 40f)), front.Key)); // 第 08-52 章
+    }
+
+    /// <summary>第 08-79 章：半個圓（左半或右半）。</summary>
+    private void DrawHalfDisc(Vector2 c, float r, Color color, bool left)
+    {
+        var points = new Vector2[18];
+        for (var i = 0; i < points.Length; i++)
+        {
+            var a = Mathf.Pi / 2f + (left ? 1f : -1f) * Mathf.Pi * i / (points.Length - 1);
+            points[i] = c + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r;
+        }
+        DrawColoredPolygon(points, color);
+    }
+
+    /// <summary>第 08-79 章：優劣條旁的「兵力（本週死傷）」；<paramref name="alignRight"/>＝字靠右對齊 <paramref name="at"/>。</summary>
+    private void DrawSideCount(Font font, Vector2 at, long army, long loss, Color color, bool alignRight)
+    {
+        const int size = 13;
+        var count = TokenCount(army);
+        var lossText = loss > 0 ? $" −{loss}" : "";
+        var width = font.GetStringSize(count + lossText, HorizontalAlignment.Left, -1, size).X;
+        var x = alignRight ? at.X - width : at.X;
+        var baseline = new Vector2(x, at.Y + size * 0.35f);
+        var shadow = new Color(0.06f, 0.04f, 0.03f, 0.9f);
+        DrawStringOutline(font, baseline, count, HorizontalAlignment.Left, -1, size, 4, shadow);
+        DrawString(font, baseline, count, HorizontalAlignment.Left, -1, size, color.Lightened(0.45f));
+        if (lossText.Length == 0)
+            return;
+        var tail = baseline + new Vector2(font.GetStringSize(count, HorizontalAlignment.Left, -1, size).X, 0f);
+        DrawStringOutline(font, tail, lossText, HorizontalAlignment.Left, -1, size, 4, shadow);
+        DrawString(font, tail, lossText, HorizontalAlignment.Left, -1, size, new Color(1f, 0.42f, 0.32f));
+    }
+
+    /// <summary>第 08-79 章：這場戰爭最近一週的交戰死傷（攻方、守方；野戰另畫）。</summary>
+    private (long Attack, long Defend) RecentLosses(WarFront front, DemoWarStatus status)
+    {
+        var recent = _battleMarks.Where(m => m.Kind == DemoSettlementEventKind.ConquestBattle && m.Week >= CurrentWeek - 1 && m.Label != "野戰").ToList();
+        var attack = recent.Where(m => m.From is { } src && src == front.From && m.Place == front.Target).Sum(m => m.Deaths);
+        var defend = recent.Where(m => m.From is null && (m.Place == front.Target || m.Place == status.ArmyAt)).Sum(m => m.Deaths);
+        return (attack, defend);
+    }
+
+    /// <summary>第 08-79 章：征服戰爭的交戰地點（目標、正在圍的聚落）——週交戰的 ⚔ 不另外畫，併進戰鬥徽章。</summary>
+    private HashSet<DemoCellRef> WarBattlePlaces()
+        => WarFronts.Where(f => f.Status is not null).SelectMany(f => new[] { f.Target, f.Status!.ArmyAt }).ToHashSet();
+
+    /// <summary>
+    /// 第 08-79 章：戰報提示（CK3 戰鬥提示的優勢、文明 VI 的戰力預覽）：戰名與階段、雙方兵力與死傷、雙方的優勢加減、戰爭分數。
+    /// 加在提示圖示列的最前面；沒有戰爭的格不加。
+    /// </summary>
+    private void AddWarRows(DemoCellRef at)
+    {
+        var front = WarFronts.FirstOrDefault(f => f.Status is { } st && (f.Target == at || st.Stage != DemoWarStage.Marching && st.ArmyAt == at));
+        if (front?.Status is not { } status)
+            return;
+        string Plain(int id) => Sites?.Settlements.FirstOrDefault(s => s.Id == id)?.Name ?? $"#{id}";
+        string Signed(int percent) => percent >= 100 ? $"+{percent - 100}%" : $"−{100 - percent}%";
+        string Factors(IReadOnlyList<DemoBattleFactor> list) => list.Count == 0 ? "無加減" : string.Join("、", list.Select(f => $"{f.Label} {Signed(f.Percent)}"));
+        var (attackLoss, defendLoss) = RecentLosses(front, status);
+        var odds = front.Odds;
+        var place = odds is null ? front.TargetSettlement : odds.Besieged;
+        var kind = status.Stage == DemoWarStage.Marching ? "行軍中" : status.Stage == DemoWarStage.Holding ? "佔領中" : "圍城戰";
+        var rows = new List<(string, string)>
+        {
+            ("ic_stat_22", $"⚔ {Plain(place)}之戰：{kind}｜開戰第 {front.Weeks} 週"),
+            ("ic_stat_13", $"攻方 {Plain(front.AttackerRealm)}：兵力 {TokenCount(front.AttackerArmy)}｜本週死 {attackLoss}、累計死 {front.AttackerLosses}"),
+            ("ic_stat_13", $"守方 {Plain(front.DefenderRealm)}：兵力 {TokenCount(front.DefenderArmy)}｜本週死 {defendLoss}、累計死 {front.DefenderLosses}")
+        };
+        if (odds is not null)
+        {
+            rows.Add(("ic_stat_36", $"攻方傷害 ×{odds.AttackPercent}%：{Factors(odds.Attack)}"));
+            rows.Add(("ic_stat_36", $"守方傷害 ×{odds.DefendPercent}%：{Factors(odds.Defend)}"));
+        }
+        var score = front.Score ?? 0;
+        var lead = score > 0 ? "攻方佔上風" : score < 0 ? "守方佔上風" : "勢均力敵";
+        rows.Add(("ic_stat_35", $"戰爭分數 {(score > 0 ? "+" : "")}{score}：{lead}｜{Stage(front)}"));
+        _tipRows.InsertRange(0, rows);
     }
 
     /// <summary>第 08-46 章：小字標籤（置中、深色描邊）。</summary>

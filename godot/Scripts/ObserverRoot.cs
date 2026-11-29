@@ -1745,7 +1745,8 @@ public partial class ObserverRoot : Control
                     Occupied = w.Occupied, // 第 08-22a 章
                     Score = DemoRealms.WarScore(w, week),
                     Status = _world.WarStatus(w), // 第 08-46 章：行軍、圍城進度
-                    Holdings = w.Holdings
+                    Holdings = w.Holdings,
+                    Odds = _world.BattleOdds(w) // 第 08-79 章：戰報的優勢加減
                 });
         foreach (var s in _struggles.Where(x => x.Armed))
             if (cells.TryGetValue(s.LiegeId, out var liege) && cells.TryGetValue(s.VassalId, out var rebel))
