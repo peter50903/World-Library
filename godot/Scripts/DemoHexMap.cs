@@ -210,6 +210,22 @@ public partial class DemoHexMap : Control
     // TEMP display-only controls. Never change simulation state or formal settings.
     private const float TempZoomStep = 1.2f;
     private const float TempMinZoom = 0.6f;
+
+    /// <summary>【TEMP】第 08-61 章：縮放的絕對範圍——最遠每格 16 像素（看得到紙地圖），但至少可縮到看全世界的 35%；最近每格 224 像素。</summary>
+    private const float TempFarthestCellPx = 16f, TempMinZoomFloor = 0.35f, TempNearestCellPx = 224f;
+
+    /// <summary>
+    /// 第 08-61 章（使用者 2026-11-29：除了超巨大世界之外，縮放的範圍都太小）：原本以「全世界剛好塞滿畫面」為準只能縮到 0.6 倍、
+    /// 最近每格 128 像素——小、中世界一開始每格就很大，滾輪轉幾下就到底。改成以每格幾像素算：最近每格 224 像素，最遠縮到每格 16 像素
+    /// （或看全世界的 35%，取先到的；巨大世界照舊 0.6 倍）。
+    /// </summary>
+    private (float Min, float Max) ZoomLimits()
+    {
+        var fitCellPx = HexCoordinates.Side(Layout().Radius);
+        var min = Mathf.Min(TempMinZoom, Mathf.Max(TempFarthestCellPx / fitCellPx, TempMinZoomFloor));
+        var max = Mathf.Max(1f, TempNearestCellPx / fitCellPx);
+        return (min, max);
+    }
     private DemoHexWorld? _viewWorld;
     private float _zoom = 1f;
     private Vector2 _pan = Vector2.Zero;
@@ -310,9 +326,10 @@ public partial class DemoHexMap : Control
         {
             _lastWheelMs = Time.GetTicksMsec();
             // Cursor-anchored zoom: the point under the pointer does not jump.
+            var (minZoom, maxZoom) = ZoomLimits();
             var next = Mathf.Clamp(
                 _zoom * (button.ButtonIndex == MouseButton.WheelUp ? TempZoomStep : 1f / TempZoomStep),
-                TempMinZoom, Mathf.Max(1f, TempPoliticalMaxRadius / Layout().Radius));
+                Mathf.Min(minZoom, _zoom), Mathf.Max(maxZoom, _zoom));
             if (!Mathf.IsEqualApprox(next, _zoom))
             {
                 var cursorFromCenter = button.Position - Size * 0.5f;
