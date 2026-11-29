@@ -202,98 +202,68 @@ public partial class DemoHexMap
     }
 
     /// <summary>
-    /// 第 08-65 章：河流畫成一整條三角形帶（每點左右各幾個頂點、頂點帶顏色，接縫看不出來）：先畫全部的濕土河岸、再畫全部的河水
-    /// （支流的岸不會蓋到主流的水）。河水中央深、兩側淺，邊緣一像素淡出；遠看（紙地圖）是細的藍墨線、沒有河岸。
+    /// 【TEMP】第 08-83 章河流距離場：每格幾個像素、R 存到河道中心的距離（÷幾格）、G 存那段河的半寬（÷幾格）、寬度比例 1 的半寬（格）。
     /// </summary>
-    private void DrawRivers(Vector2 origin, float cellPx)
+    private const int TempRiverFieldPx = 12;
+    private const float TempRiverFieldRange = 0.75f, TempRiverFieldHalf = 0.4f, TempRiverHalfCells = 0.1f;
+
+    private ImageTexture? _riverTexture;
+    private object? _riverFieldWorld;
+
+    /// <summary>
+    /// 第 08-83 章（使用者 2026-11-29：河流還是很醜，與地圖上其他物件格格不入；提案後「你直接做」）：河流改由地面著色器畫——
+    /// 這裡把每條河（第 08-65 章的源頭到河口、主流支流、寬度與蜿蜒）烘成一張距離場貼圖（換世界才重算），
+    /// 著色器照它畫：水色、水面細紋與海同一組，兩岸一圈濕土色，源頭細、河口寬、在海岸融進海（CK3 的河流是地圖網格上的一層，與地形一起著色；
+    /// 文明帝國 6 的河也是地面的一部分）。不再另外疊一層三角形帶。
+    /// </summary>
+    private void BuildRiverField()
     {
-        EnsureRivers();
-        if (_rivers is null || _rivers.Count == 0)
+        if (World is null || _politicalMaterial is null || ReferenceEquals(_riverFieldWorld, World))
             return;
-        // 第 08-66 章：有寫實材質、還沒有紙地圖素材時，遠看也是寫實地形，河照寫實的畫法。
-        var paper = GroundTexturesReady ? 0f : 1f - Mathf.SmoothStep(22f, 34f, cellPx);
-        var full = Mathf.Clamp(cellPx * 0.2f, 1.4f, 40f) * Mathf.Lerp(1f, 0.55f, paper);
-        var view = new Rect2(Vector2.Zero, Size).Grow(cellPx * 2f);
-        var bankColor = new Color(0.19f, 0.21f, 0.12f);
-        var edgeColor = new Color(0.25f, 0.50f, 0.52f).Lerp(new Color(0.36f, 0.50f, 0.58f), paper);
-        var deepColor = new Color(0.15f, 0.36f, 0.43f).Lerp(new Color(0.30f, 0.44f, 0.54f), paper);
-        var bankPoints = new List<Vector2>();
-        var bankColors = new List<Color>();
-        var bankIndex = new List<int>();
-        var waterPoints = new List<Vector2>();
-        var waterColors = new List<Color>();
-        var waterIndex = new List<int>();
-        // 一條帶：每個中心點在法線上幾個位置（offsets，像素）各一個頂點，相鄰兩點之間兩兩連成三角形。
-        void Strip(List<Vector2> pts, List<Color> cols, List<int> idx, Vector2[] screen, Vector2[] normals, Func<int, (float Offset, Color Color)[]> section)
+        _riverFieldWorld = World;
+        EnsureRivers();
+        var width = World.Columns * TempRiverFieldPx;
+        var height = World.Rows * TempRiverFieldPx;
+        var best = new float[width * height];
+        Array.Fill(best, float.MaxValue);
+        var bytes = new byte[width * height * 4];
+        for (var i = 0; i < width * height; i++)
         {
-            var baseIndex = pts.Count;
-            var width = 0;
-            for (var i = 0; i < screen.Length; i++)
-            {
-                var ring = section(i);
-                width = ring.Length;
-                foreach (var (offset, color) in ring)
-                {
-                    pts.Add(screen[i] + normals[i] * offset);
-                    cols.Add(color);
-                }
-            }
-            for (var i = 0; i + 1 < screen.Length; i++)
-                for (var j = 0; j + 1 < width; j++)
-                {
-                    var a = baseIndex + i * width + j;
-                    var b = a + width;
-                    idx.AddRange(new[] { a, b, a + 1, a + 1, b, b + 1 });
-                }
+            bytes[i * 4] = 255;
+            bytes[i * 4 + 3] = 255;
         }
-        foreach (var line in _rivers)
-        {
-            var n = line.Points.Length;
-            var screen = new Vector2[n];
-            var any = false;
-            for (var i = 0; i < n; i++)
+        foreach (var line in _rivers ?? new List<RiverLine>())
+            for (var i = 0; i + 1 < line.Points.Length; i++)
             {
-                screen[i] = origin + line.Points[i] * cellPx;
-                any |= view.HasPoint(screen[i]);
+                var a = line.Points[i];
+                var b = line.Points[i + 1];
+                var ab = b - a;
+                var length2 = ab.LengthSquared();
+                var (ha, hb) = (line.Widths[i] * TempRiverHalfCells, line.Widths[i + 1] * TempRiverHalfCells);
+                var x0 = Math.Max(0, (int)MathF.Floor((Math.Min(a.X, b.X) - TempRiverFieldRange) * TempRiverFieldPx));
+                var x1 = Math.Min(width - 1, (int)MathF.Ceiling((Math.Max(a.X, b.X) + TempRiverFieldRange) * TempRiverFieldPx));
+                var y0 = Math.Max(0, (int)MathF.Floor((Math.Min(a.Y, b.Y) - TempRiverFieldRange) * TempRiverFieldPx));
+                var y1 = Math.Min(height - 1, (int)MathF.Ceiling((Math.Max(a.Y, b.Y) + TempRiverFieldRange) * TempRiverFieldPx));
+                for (var y = y0; y <= y1; y++)
+                    for (var x = x0; x <= x1; x++)
+                    {
+                        var p = new Vector2((x + 0.5f) / TempRiverFieldPx, (y + 0.5f) / TempRiverFieldPx);
+                        var t = length2 > 1e-8f ? Mathf.Clamp((p - a).Dot(ab) / length2, 0f, 1f) : 0f;
+                        var d = p.DistanceTo(a + ab * t);
+                        if (d > TempRiverFieldRange)
+                            continue;
+                        var half = Mathf.Lerp(ha, hb, t);
+                        var k = y * width + x;
+                        if (d - half >= best[k])
+                            continue;
+                        best[k] = d - half;
+                        bytes[k * 4] = (byte)Math.Clamp(d / TempRiverFieldRange * 255f, 0f, 255f);
+                        bytes[k * 4 + 1] = (byte)Math.Clamp(half / TempRiverFieldHalf * 255f, 1f, 255f);
+                    }
             }
-            if (!any)
-                continue;
-            var normals = new Vector2[n];
-            for (var i = 0; i < n; i++)
-            {
-                var dir = (screen[Math.Min(i + 1, n - 1)] - screen[Math.Max(i - 1, 0)]).Normalized();
-                normals[i] = new Vector2(-dir.Y, dir.X);
-            }
-            float Half(int i) => Math.Max(0.6f, full * line.Widths[i] * 0.5f);
-            // 河口最後兩點淡出，融進海。
-            float Fade(int i) => line.Mouth && i >= n - 2 ? (i == n - 1 ? 0.15f : 0.75f) : 1f;
-            if (paper < 0.99f)
-            {
-                var bankAlpha = 0.55f * (1f - paper);
-                Strip(bankPoints, bankColors, bankIndex, screen, normals, i =>
-                {
-                    var h = Half(i);
-                    var bank = h * 0.9f + Mathf.Clamp(cellPx * 0.05f, 1f, 7f);
-                    var c = new Color(bankColor, bankAlpha * Fade(i));
-                    var clear = new Color(bankColor, 0f);
-                    return new[] { (-h - bank, clear), (-h * 0.7f, c), (h * 0.7f, c), (h + bank, clear) };
-                });
-            }
-            Strip(waterPoints, waterColors, waterIndex, screen, normals, i =>
-            {
-                var h = Half(i);
-                var a = Fade(i);
-                var edge = new Color(edgeColor, a);
-                var deep = new Color(deepColor, a);
-                var soft = new Color(edgeColor, 0f);
-                return new[] { (-h - 1f, soft), (-h, edge), (0f, deep), (h, edge), (h + 1f, soft) };
-            });
-        }
-        var item = GetCanvasItem();
-        if (bankIndex.Count > 0)
-            RenderingServer.CanvasItemAddTriangleArray(item, bankIndex.ToArray(), bankPoints.ToArray(), bankColors.ToArray());
-        if (waterIndex.Count > 0)
-            RenderingServer.CanvasItemAddTriangleArray(item, waterIndex.ToArray(), waterPoints.ToArray(), waterColors.ToArray());
+        _riverTexture = Upload(_riverTexture, width, height, bytes);
+        _politicalMaterial.SetShaderParameter("river_field", _riverTexture);
+        _politicalMaterial.SetShaderParameter("river_ready", (_rivers?.Count ?? 0) > 0 ? 1f : 0f);
     }
 
     // ── 勢力名（文化、信仰模式是文化名、信仰名） ───────────────────────────────
