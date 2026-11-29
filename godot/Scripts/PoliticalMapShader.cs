@@ -41,6 +41,8 @@ uniform sampler2D tex_grass : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D tex_forest : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D tex_water : source_color, filter_linear_mipmap, repeat_enable;
 uniform float tex_ready = 0.0;
+// 第 08-66 章：紙地圖的素材（羊皮紙、墨線圖案）到了才切紙地圖；有寫實材質、還沒有紙地圖素材時，遠看也是寫實地形（文明帝國的做法）。
+uniform float paper_ready = 0.0;
 
 varying vec2 map_pos;
 
@@ -203,7 +205,9 @@ void fragment() {
 			blight[k] = 0.0;
 			nest[k] = 0;
 			float edge_sd = (texelFetch(land, clamp(at, ivec2(0), size - ivec2(1)), 0).b * 255.0 - 128.0) / 8.0;
-			sdc[k] = max(edge_sd, 0.5);
+			// 第 08-62 章：地圖外一律是海；邊上是陸地時取它的鏡像（陸地 -3 → 地圖外 +3），海岸線剛好落在地圖邊界上，
+			// 不再往外多長半格陸地（原本地圖外的陸地被壓暗，看起來像蓋了一塊方框）。
+			sdc[k] = max(abs(edge_sd), 0.5);
 		} else {
 			vec4 a = texelFetch(ids, at, 0);
 			vec4 b = texelFetch(land, at, 0);
@@ -251,7 +255,7 @@ void fragment() {
 	float zoom_fine = clamp((cell_px - 18.0) / 50.0, 0.0, 1.0);
 	// 第 08-41 章（使用者 2026-11-19：地圖還是很醜，參考實際遊戲）：參考 CK3 的三層縮放——遠看是紙地圖（CK3 開發日誌 #2），
 	// 拉近是看得出地形的地形圖、勢力色淡淡蓋在上面；海依離岸距離由淺到深、近岸有幾道等距線（Azgaar 地圖產生器的 ocean layers）。
-	float paper = 1.0 - smoothstep(22.0, 34.0, cell_px);
+	float paper = (1.0 - smoothstep(22.0, 34.0, cell_px)) * mix(1.0, paper_ready, tex_ready); // 第 08-66 章
 	float sd = 0.0;
 	for (int k = 0; k < 4; k++) sd += ws[k] * sdc[k];
 	float fw = max(fwidth(sd), 1e-4);
@@ -313,19 +317,22 @@ void fragment() {
 		vec3 gtex = tex_notile(tex_grass, cell / 4.0) * mix(vec3(0.90, 0.96, 1.06), vec3(1.07, 1.03, 0.90), macro) * (0.93 + 0.14 * macro2);
 		vec3 ftex = tex_notile(tex_forest, cell / 3.0) * (0.90 + 0.20 * macro2);
 		// 丘陵暫時是偏土褐的乾草地（越密越褐）；真正的岩地、山與雪線是第 2 步（高度圖）。
-		vec3 htex = mix(gtex, vec3(0.50, 0.45, 0.31) * (luma(gtex) / 0.47), 0.30 + 0.30 * hmask);
+		// 第 08-62 章（使用者 2026-11-29：山脈顏色太淺，深一點更像山）：土褐改深、偏灰，越密越暗。
+		vec3 htex = mix(gtex, vec3(0.40, 0.35, 0.26) * (luma(gtex) / 0.47), 0.45 + 0.35 * hmask) * (1.0 - 0.12 * hmask);
 		vec3 base = mix(gtex, htex, clamp(hill * 1.3, 0.0, 1.0));
 		// 森林邊緣依樹冠的明暗一叢叢咬進草原（高度混合），不是兩種顏色的漸層。
-		float crown = (luma(ftex) / 0.25 - 1.0) * 0.30;
-		float fwt = smoothstep(0.40, 0.60, forest + crown);
+		// 第 08-65 章（第 1 步收尾）：交界窄一點、樹冠明暗影響大一點，邊緣是一叢叢清楚的樹冠（原本偏糊）；離海岸 0.3 格內不長樹，留出沙灘。
+		float crown = (luma(ftex) / 0.25 - 1.0) * 0.38;
+		float shore = smoothstep(0.08, 0.38, -sd);
+		float fwt = smoothstep(0.46, 0.54, forest + crown) * shore;
 		// 樹林往右下投影子到草地上（光從左上）。
-		float fshadow = smoothstep(0.40, 0.60, land_mix(cs - vec2(0.10, 0.10)).y + crown);
+		float fshadow = smoothstep(0.46, 0.54, land_mix(cs - vec2(0.10, 0.10)).y + crown) * shore;
 		base *= 1.0 - max(fshadow - fwt, 0.0) * 0.26;
 		base = mix(base, ftex, fwt);
 		// 地勢的明暗沿用雜訊高度（丘陵越密越明顯）；第 2 步改成由地形推的高度圖。
 		vec3 rground = base * (1.0 + (lit - 0.5) * (0.03 + hill * 0.65));
 		// 沙灘：陸地靠海的一窄條（樣張的沙色）。
-		float rbeach = (1.0 - smoothstep(0.0, 0.34, -sd)) * (1.0 - is_water) * (1.0 - hill * 0.6) * (1.0 - fwt * 0.7);
+		float rbeach = (1.0 - smoothstep(0.0, 0.30, -sd)) * (1.0 - is_water) * (1.0 - hill * 0.6);
 		rground = mix(rground, vec3(0.84, 0.76, 0.62) * (0.95 + 0.10 * vnoise(cell * 7.0)), rbeach * 0.80);
 		ground = rground;
 	} else {
@@ -346,7 +353,9 @@ void fragment() {
 	// 第 08-59 章：寫實地形上照中距離樣張——勢力色只換色相、保留地面的明暗與紋理（草原、森林看得出來），濃度也淡一些。
 	vec3 hue_only = clamp(fill.rgb / max(luma(fill.rgb), 0.08) * luma(ground) * 1.08, 0.0, 1.0);
 	political = mix(political, hue_only, tex_ready);
-	float wash = has_fill * clamp(politics * mix(1.0, 0.72, tex_ready) + band * 0.25, 0.0, 0.92);
+	// 第 08-65 章：中距離勢力色再淡一點（0.72→0.62）；第 08-66 章：遠看（沒有紙地圖時）勢力色濃回來，一塊一塊看得清楚（CK3 遠看只看勢力）。
+	float tex_wash = mix(0.62, 0.92, 1.0 - smoothstep(18.0, 40.0, cell_px));
+	float wash = has_fill * clamp(politics * mix(1.0, tex_wash, tex_ready) + band * 0.25, 0.0, 0.92);
 	vec3 col = mix(ground, political, wash);
 
 	// 第 08-41 章：紙地圖（遠看）——羊皮紙底、勢力是淡淡的水彩（邊界附近較濃）、丘陵畫墨線山形。
@@ -373,7 +382,7 @@ void fragment() {
 	}
 
 	// 省界（細、半透明；紙地圖不畫）與勢力界（地形圖：填色的深色；紙地圖：墨線）。
-	float pline = (1.0 - smoothstep(0.35, 1.25, dp)) * province_lines * (1.0 - paper);
+	float pline = (1.0 - smoothstep(0.35, 1.25, dp)) * province_lines * (1.0 - paper) * smoothstep(16.0, 30.0, cell_px); // 第 08-66 章：遠看不畫省界
 	col = mix(col, col * 0.50, pline * (1.0 - step(dg, realm_w + 0.5)));
 	float gline = 1.0 - smoothstep(realm_w - 0.6, realm_w + 0.6, dg);
 	vec3 edge = has_fill > 0.5 ? fill.rgb * mix(0.38, 0.22, tex_ready) : vec3(0.16, 0.13, 0.10);
@@ -437,10 +446,9 @@ void fragment() {
 		col = mix(col, vec3(0.98, 0.84, 0.36), ngold * (0.75 + 0.25 * sin(TIME * 3.0)));
 	}
 
-	// 地圖外：更深的海。
-	if (cell.x < 0.0 || cell.y < 0.0 || cell.x > grid.x || cell.y > grid.y) {
-		col = mix(col, mix(vec3(0.10, 0.13, 0.17), vec3(0.55, 0.62, 0.66), paper), 0.5);
-	}
+	// 地圖外：更深的海。第 08-62 章：離邊界越遠越深的柔和漸層（原本一過邊界就整片壓暗一半，畫出一條直線的方框）。
+	float outside = max(max(-cell.x, -cell.y), max(cell.x - grid.x, cell.y - grid.y));
+	col = mix(col, mix(vec3(0.07, 0.17, 0.24), vec3(0.55, 0.62, 0.66), paper), smoothstep(0.0, 4.0, outside) * 0.6);
 	// 第 12-2j 章：世界時代的氛圍——整片染色、畫面四角壓暗（黑暗時代）、緩慢流動的微光（奇蹟時代）。
 	col = mix(col, col * age_tint.rgb, age_tint.a);
 	float vig = smoothstep(0.30, 0.80, length(SCREEN_UV - vec2(0.5)) * 1.15);

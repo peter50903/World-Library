@@ -8,17 +8,15 @@ namespace WorldSimulation.GodotClient;
 /// 遠征軍的棋子沿虛線一週一週走向地下城，到了守在地下城旁，上方寫「遠征軍攻到第 2/3 層」與層數格；
 /// 獸潮的怪物棋子從地下城走向被盯上的聚落（紅色虛線、「獸潮→某村・還要 2 週」）；
 /// 怪物地盤變大（新佔的格閃紅）或縮小（收復的格閃金）時閃一下。只改畫面。
+/// 第 08-63 章（使用者 2026-11-29：地下城的圈圈看不懂、很醜）：拿掉地盤變化的閃圈——CK3 土地易手時地圖直接換色、不另外閃；
+/// 地盤本身的暗紅斜紋就看得出變大變小。
 /// </summary>
 public partial class DemoHexMap
 {
-    /// <summary>【TEMP】遠征軍與獸潮的顏色、地盤變化閃多久（毫秒）、一次最多閃幾格。</summary>
+    /// <summary>【TEMP】遠征軍與獸潮的顏色。</summary>
     private static readonly Color TempExpeditionColor = new(0.42f, 0.64f, 0.95f), TempSwarmColor = new(0.88f, 0.22f, 0.30f);
-    private const float TempFlashMs = 2600f;
-    private const int TempMaxFlashes = 600;
 
     private readonly Dictionary<(long Cell, bool Swarm), (float From, float To, ulong Ms)> _tripMoves = new();
-    private readonly List<(DemoCellRef Cell, bool Taken, ulong Ms)> _flashes = new();
-    private HashSet<DemoCellRef> _monsterCells = new();
     private object? _flashWorld;
 
     private DemoSettlement? SiteOf(int id) => Sites?.Settlements.FirstOrDefault(s => s.Id == id);
@@ -53,26 +51,65 @@ public partial class DemoHexMap
         return Mathf.Lerp(move.From, move.To, Ease(t));
     }
 
-    /// <summary>每次換上新的怪物資料時，比對怪物地盤：新佔的格與收復的格記下來閃一下（換世界、第一次給時不閃）。</summary>
+    /// <summary>換了世界時清掉棋子的移動動畫（第 08-63 章起不再比對地盤閃格）。</summary>
     private void NoteTerritoryChanges()
     {
-        var now = MonsterNests.Where(n => !n.Dormant).SelectMany(n => n.Cells).ToHashSet();
-        if (!ReferenceEquals(_flashWorld, World))
-        {
-            _flashWorld = World;
-            _flashes.Clear();
-            _tripMoves.Clear();
-            _monsterCells = now;
+        if (ReferenceEquals(_flashWorld, World))
             return;
+        _flashWorld = World;
+        _tripMoves.Clear();
+    }
+
+    /// <summary>第 08-67 章：行軍路線的畫面座標（陸路沿路線格、切圓兩次；隔海是坐船的直線）。</summary>
+    private (List<Vector2> Points, bool BySea) MarchScreen(Vector2 start, float radius, DemoCellRef from, DemoCellRef to)
+    {
+        var (route, bySea) = DemoMonsters.MarchRoute(World!, from, to);
+        var points = route.Select(c => ScreenOf(start, radius, c)).ToList();
+        if (points.Count < 2)
+            points = new List<Vector2> { ScreenOf(start, radius, from), ScreenOf(start, radius, to) };
+        for (var pass = 0; pass < 2 && points.Count > 2; pass++)
+        {
+            var smooth = new List<Vector2> { points[0] };
+            for (var i = 0; i + 1 < points.Count; i++)
+            {
+                smooth.Add(points[i].Lerp(points[i + 1], 0.25f));
+                smooth.Add(points[i].Lerp(points[i + 1], 0.75f));
+            }
+            smooth.Add(points[^1]);
+            points = smooth;
         }
-        var ms = Time.GetTicksMsec();
-        foreach (var cell in now.Where(c => !_monsterCells.Contains(c)))
-            _flashes.Add((cell, true, ms));
-        foreach (var cell in _monsterCells.Where(c => !now.Contains(c)))
-            _flashes.Add((cell, false, ms));
-        if (_flashes.Count > TempMaxFlashes)
-            _flashes.RemoveRange(0, _flashes.Count - TempMaxFlashes);
-        _monsterCells = now;
+        return (points, bySea);
+    }
+
+    /// <summary>第 08-67 章：沿折線走到 <paramref name="t"/>（0～1，依長度）的位置與所在的段。</summary>
+    private static (Vector2 At, int Index) Along(IReadOnlyList<Vector2> points, float t)
+    {
+        var total = 0f;
+        for (var i = 0; i + 1 < points.Count; i++)
+            total += points[i].DistanceTo(points[i + 1]);
+        var goal = Math.Clamp(t, 0f, 1f) * total;
+        for (var i = 0; i + 1 < points.Count; i++)
+        {
+            var step = points[i].DistanceTo(points[i + 1]);
+            if (goal <= step || i + 2 == points.Count)
+                return (points[i].Lerp(points[i + 1], step <= 0f ? 1f : Math.Clamp(goal / step, 0f, 1f)), i);
+            goal -= step;
+        }
+        return (points[0], 0);
+    }
+
+    /// <summary>第 08-67 章：從棋子所在處到終點前一點的剩下的路（終點留一點空，不壓到目標的徽章）。</summary>
+    private static List<Vector2> Remaining(IReadOnlyList<Vector2> points, Vector2 at, int index, float radius)
+    {
+        var rest = new List<Vector2> { at };
+        rest.AddRange(points.Skip(index + 1));
+        if (rest.Count >= 2)
+        {
+            var end = rest[^1];
+            var back = (rest[^2] - end).Normalized();
+            rest[^1] = end + back * Math.Min(radius * 0.7f, end.DistanceTo(rest[^2]) * 0.5f);
+        }
+        return rest;
     }
 
     /// <summary>層數格：攻下（打過）的層填滿遠征軍的顏色。</summary>
@@ -95,7 +132,6 @@ public partial class DemoHexMap
         _frontHits.Clear();
         if (World is null)
             return;
-        DrawTerritoryFlash(start, radius);
         if (MonsterNests.Count == 0)
             return;
         var font = ThemeDB.FallbackFont;
@@ -114,10 +150,14 @@ public partial class DemoHexMap
                     _animatedOnScreen = true;
                     if (CurrentWeek < exp.ArriveWeek)
                     {
-                        var at = from.Lerp(lair, TripProgress((nest.CellId, false), exp.Progress(CurrentWeek)));
-                        var stop = at.DistanceTo(lair) > radius ? lair + (at - lair).Normalized() * radius * 0.7f : lair;
-                        DrawMarchPath(new[] { at, stop }, TempExpeditionColor, seconds, 1f, true);
-                        DrawArmyToken(font, at, TempExpeditionColor, 0, TokenKind.Army);
+                        // 第 08-67 章：沿行軍路線走（陸路照路線格、隔海坐船）。
+                        var (path, bySea) = MarchScreen(start, radius, new DemoCellRef(home.Column, home.Row), nest.Dungeon.Cell);
+                        var (at, index) = Along(path, TripProgress((nest.CellId, false), exp.Progress(CurrentWeek)));
+                        DrawMarchPath(Remaining(path, at, index, radius), TempExpeditionColor, seconds, 1f, true);
+                        if (bySea)
+                            DrawShip(at, TempExpeditionColor, path[Math.Min(index + 1, path.Count - 1)].X < at.X);
+                        else
+                            DrawArmyToken(font, at, TempExpeditionColor, 0, TokenKind.Army);
                         AddFrontHit(at, TempTokenHeight, nest);
                         DrawTag(font, at + new Vector2(0f, -TempTokenHeight - 8f), $"遠征{nest.Dungeon.Name}・還要 {exp.ArriveWeek - CurrentWeek} 週", TempExpeditionColor);
                     }
@@ -125,7 +165,8 @@ public partial class DemoHexMap
                     {
                         var layers = nest.Dungeon.Layers;
                         var done = Math.Clamp(CurrentWeek - exp.ArriveWeek + 1, 1, layers);
-                        DrawMarchPath(new[] { from, lair }, TempExpeditionColor, seconds, 0.35f, false); // 補給線（淡）
+                        DrawMarchPath(MarchScreen(start, radius, new DemoCellRef(home.Column, home.Row), nest.Dungeon.Cell).Points,
+                            TempExpeditionColor, seconds, 0.35f, false); // 補給線（淡）；第 08-67 章沿行軍路線
                         DrawArmyToken(font, lair + new Vector2(-Math.Max(16f, radius * 0.9f), 8f), TempExpeditionColor, 0, TokenKind.Army);
                         AddFrontHit(lair + new Vector2(-Math.Max(16f, radius * 0.9f), 8f), TempTokenHeight, nest);
                         var top = lair - new Vector2(0f, Math.Max(26f, radius * 1.3f));
@@ -140,38 +181,14 @@ public partial class DemoHexMap
                 if (!view.HasPoint(to) && !view.HasPoint(lair))
                     continue;
                 _animatedOnScreen = true;
-                var at = lair.Lerp(to, TripProgress((nest.CellId, true), wave.Progress(CurrentWeek)));
-                var stop = at.DistanceTo(to) > radius ? to + (at - to).Normalized() * radius * 0.7f : to;
-                DrawMarchPath(new[] { at, stop }, TempSwarmColor, seconds, 1f, true);
+                // 第 08-67 章：陸上的獸潮沿陸路走（不穿過海）；海怪走海路（直線）。
+                var (path, _) = MarchScreen(start, radius, nest.Dungeon.Cell, new DemoCellRef(prey.Column, prey.Row));
+                var (at, index) = Along(path, TripProgress((nest.CellId, true), wave.Progress(CurrentWeek)));
+                DrawMarchPath(Remaining(path, at, index, radius), TempSwarmColor, seconds, 1f, true);
                 DrawArmyToken(font, at, TempSwarmColor, nest.Monsters, TokenKind.Swarm, 1.2f);
                 AddFrontHit(at, TempTokenHeight * 1.2f, nest);
                 DrawTag(font, at + new Vector2(0f, -TempTokenHeight * 1.2f - 8f), $"{(nest.AtSea ? "海怪潮" : "獸潮")}→{prey.Name}・還要 {Math.Max(1, wave.ArriveWeek - CurrentWeek)} 週", TempSwarmColor);
             }
-        }
-    }
-
-    /// <summary>怪物地盤的變化：新佔的格閃紅、收復的格閃金，慢慢淡去。</summary>
-    private void DrawTerritoryFlash(Vector2 start, float radius)
-    {
-        if (_flashes.Count == 0)
-            return;
-        var now = Time.GetTicksMsec();
-        _flashes.RemoveAll(f => now - f.Ms > TempFlashMs);
-        if (_flashes.Count == 0)
-            return;
-        _animatedOnScreen = true;
-        var size = Math.Max(3f, radius * 0.85f);
-        foreach (var (cell, taken, ms) in _flashes)
-        {
-            if (!World!.Contains(cell.Column, cell.Row))
-                continue;
-            var at = ScreenOf(start, radius, cell);
-            if (!OnScreen(at, radius))
-                continue;
-            var fade = 1f - (now - ms) / TempFlashMs;
-            var pulse = 0.6f + 0.4f * Mathf.Sin((now - ms) / 130f);
-            var color = taken ? new Color(0.95f, 0.18f, 0.22f) : new Color(1f, 0.85f, 0.35f);
-            DrawCircle(at, size, new Color(color, 0.45f * fade * pulse));
         }
     }
 

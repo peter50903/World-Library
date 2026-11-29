@@ -78,6 +78,39 @@ public sealed class DemoContinentTests
         Assert.Contains(river, c => DemoRouteNetwork.Orthogonal.Any(d => At(c, d) is { Sea: true }));
     }
 
+    /// <summary>
+    /// 第 08-65 章（使用者 2026-11-29：河流很醜，而且確定能完整接起來嗎）：每個河流格都存了往下游流到哪一格——上下左右相鄰，
+    /// 一路往下游走一定走到海或湖（不是河的水），不會繞圈、不會卡在內陸；最後一格以外都流向另一個河流格。
+    /// </summary>
+    [Theory]
+    [InlineData(1UL, DemoMapSize.Small)]
+    [InlineData(2UL, DemoMapSize.Small)]
+    [InlineData(1UL, DemoMapSize.Medium)]
+    [InlineData(5UL, DemoMapSize.Large)]
+    [InlineData(7UL, DemoMapSize.Large)]
+    [InlineData(3UL, DemoMapSize.Huge)]
+    public void EveryRiverFlowsStepByStepIntoTheSeaOrALake(ulong seed, DemoMapSize size)
+    {
+        var map = DemoHexWorld.Generate(seed, size);
+        var river = map.Cells.Where(c => c.MainWaterway).ToList();
+        Assert.NotEmpty(river);
+        Assert.All(map.Cells.Where(c => !c.MainWaterway), c => Assert.Null(c.Downstream));
+        foreach (var start in river)
+        {
+            var at = start;
+            var seen = new HashSet<DemoCellRef>();
+            while (at.MainWaterway)
+            {
+                Assert.True(seen.Add(new DemoCellRef(at.Column, at.Row)), $"河在 ({at.Column},{at.Row}) 繞圈");
+                var next = at.Downstream ?? throw new Xunit.Sdk.XunitException($"河在 ({at.Column},{at.Row}) 斷掉（沒有下游）");
+                Assert.Equal(1, Math.Abs(next.Column - at.Column) + Math.Abs(next.Row - at.Row));
+                at = map.GetCell(next.Column, next.Row);
+            }
+            Assert.Equal(DemoTerrain.Water, at.Terrain);
+            Assert.True(at.Sea, $"從 ({start.Column},{start.Row}) 往下游流到 ({at.Column},{at.Row})，不是海或湖");
+        }
+    }
+
     [Fact]
     public void LargeWorldPlacesSettlementsOnLandAndSurvivesSaveLoad()
     {

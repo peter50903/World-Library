@@ -175,12 +175,13 @@ public sealed class DemoMonsterTests
     [Fact]
     public void SoldierExpeditionsReachFartherAndCanClearTheDungeon()
     {
-        var world = new DemoObserverWorld(WorldRecipe.ForSeeds(1UL, null, DemoMapSize.Medium), DemoWeeklyTempConfig.LivingForagingSample);
+        var world = new DemoObserverWorld(WorldRecipe.ForSeeds(1UL, null, DemoMapSize.Large), DemoWeeklyTempConfig.LivingForagingSample); // 第 08-67 章：中地圖找不到陸路走得到、又離聚落 6～9 格的地方
         var sites = world.Sites.Settlements.Where(s => !s.IsRuin).ToList();
         // 找一格地下城：離每個聚落都至少 6 格（範圍 2 格，離範圍至少 4 格：民兵到不了、也不會被襲擊），最近的聚落不超過 9 格（遠征軍到得了）。
         var spot = world.Map.Cells.Select(c => new DemoCellRef(c.Column, c.Row))
             .Select(c => (Cell: c, Near: sites.Select(s => (Site: s, D: DemoHexWorld.Distance(c, new DemoCellRef(s.Column, s.Row)))).OrderBy(x => x.D).ThenBy(x => x.Site.Id).First()))
-            .Where(x => x.Near.D is >= 6 and <= 9)
+            .Where(x => x.Near.D is >= 6 and <= 9
+                && DemoMonsters.LandReach(world.Map, x.Cell, new DemoCellRef(x.Near.Site.Column, x.Near.Site.Row))) // 第 08-67 章：陸路走得到（不是海裡、不隔海）
             .Select(x => ((DemoCellRef Cell, DemoSettlement Home)?)(x.Cell, x.Near.Site)).FirstOrDefault();
         Assert.NotNull(spot);
         var (cell, home) = spot!.Value;

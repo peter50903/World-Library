@@ -189,11 +189,42 @@ public static class DemoMonsters
     /// <see cref="TempExpeditionCellsPerWeek"/> 格到地下城，到了每週攻一層（只打這一層的怪物：剩下的怪物÷還沒打的層數），
     /// 攻到底殺光就沉寂；某一層一隻都殺不到、或各層打完還沒殺光就撤回。獸潮每週走 <see cref="TempSwarmCellsPerWeek"/> 格，到了才開打。
     /// </summary>
-    public const int TempExpeditionCellsPerWeek = 3, TempSwarmCellsPerWeek = 2;
+    /// <remarks>
+    /// 第 08-67 章（使用者 2026-11-29：軍隊的棋子走太快、沒有照地形走，直接穿過海）：遠征每週 3 → 2 格，而且照陸路的路線算格數
+    /// （跟征服戰爭、遷徙同一套路線段：過河走渡口、繞過海與湖，所以比直線遠）；陸路到不了、隔著海時坐船（直線，每週
+    /// <see cref="TempSailCellsPerWeek"/> 格）。參考 CK3 軍隊沿省份走、上船過海，文明帝國 6 單位照地形移動、學會造船後在岸邊登船。
+    /// </remarks>
+    public const int TempExpeditionCellsPerWeek = 2, TempSwarmCellsPerWeek = 2, TempSailCellsPerWeek = 4;
 
-    /// <summary>第 08-50 章：從 <paramref name="from"/> 走到 <paramref name="to"/> 要幾週（至少 1 週）。</summary>
-    public static int MarchWeeks(DemoCellRef from, DemoCellRef to, int cellsPerWeek)
-        => Math.Max(1, (DemoHexWorld.Distance(from, to) + cellsPerWeek - 1) / Math.Max(1, cellsPerWeek));
+    /// <summary>
+    /// 第 08-67 章：行軍路線——陸路走得到就沿陸路（含起點與終點）；走不到（隔海、隔河沒有渡口）就是坐船的直線（<c>BySea</c>）。
+    /// </summary>
+    public static (IReadOnlyList<DemoCellRef> Route, bool BySea) MarchRoute(DemoHexWorld map, DemoCellRef from, DemoCellRef to)
+    {
+        ArgumentNullException.ThrowIfNull(map);
+        if (from == to)
+            return (new[] { from }, false);
+        var land = DemoMigrationRoutes.FindRoute(map, from, to);
+        if (land.Length >= 2)
+            return (land, false);
+        return (DemoRealms.WarRoute(map, from, to), true);
+    }
+
+    /// <summary>陸路走得到（同一塊陸地、有路線段相連；查地圖快取的陸路樹，不必走出整條路）。</summary>
+    public static bool LandReach(DemoHexWorld map, DemoCellRef from, DemoCellRef to)
+    {
+        ArgumentNullException.ThrowIfNull(map);
+        return from == to || (map.Contains(from.Column, from.Row) && map.Contains(to.Column, to.Row) && map.LandTree(from).ContainsKey(to));
+    }
+
+    /// <summary>第 08-50 章：從 <paramref name="from"/> 走到 <paramref name="to"/> 要幾週（至少 1 週）；第 08-67 章照行軍路線的格數，坐船照船速。</summary>
+    public static int MarchWeeks(DemoHexWorld map, DemoCellRef from, DemoCellRef to, int cellsPerWeek)
+    {
+        var (route, bySea) = MarchRoute(map, from, to);
+        var cells = Math.Max(1, route.Count - 1);
+        var speed = Math.Max(1, bySea ? TempSailCellsPerWeek : cellsPerWeek);
+        return Math.Max(1, (cells + speed - 1) / speed);
+    }
 
     public static DemoSettlementTier SwarmBreaks(DemoDungeon dungeon) => dungeon.Layers >= 3 ? DemoSettlementTier.Town : DemoSettlementTier.Village;
 
@@ -374,7 +405,8 @@ public static class DemoMonsters
             var level = DemoCombat.MonsterLevel(nest.Dungeon);
             // 第 08-42 章：海上的怪物只打得到沿岸的聚落，也只有出得了海的聚落討伐得到（海戰）。
             var sea = nest.AtSea;
-            bool Reachable(DemoSettlement s) => !sea || Coastal(map, s);
+            // 第 08-67 章：陸上的怪物只打得到陸路走得到的聚落（不會穿過海）。
+            bool Reachable(DemoSettlement s) => sea ? Coastal(map, s) : LandReach(map, nest.Dungeon.Cell, new DemoCellRef(s.Column, s.Row));
             var beast = sea ? "海怪" : "怪物";
             // 第 12-2b、12-2c 節：沒有等級不低於怪物的戰鬥人員時，最多壓到壓制下限。
             int Room(DemoCombatForce f) => DemoCombat.CanClear(f, level) ? left : Math.Max(0, left - SuppressFloor(nest.Dungeon));
@@ -401,7 +433,7 @@ public static class DemoMonsters
                         .OrderBy(Distance).ThenBy(s => s.Id).FirstOrDefault();
                     if (victim is not null)
                     {
-                        var weeks = MarchWeeks(nest.Dungeon.Cell, new DemoCellRef(victim.Column, victim.Row), TempSwarmCellsPerWeek);
+                        var weeks = MarchWeeks(map, nest.Dungeon.Cell, new DemoCellRef(victim.Column, victim.Row), TempSwarmCellsPerWeek);
                         departures.Add((victim.Id, DemoSettlementEventKind.SwarmSetOut, nest.CellId, weeks,
                             $"{nest.Dungeon.Name}的{(sea ? "海怪潮" : "獸潮")}（{monsters} 隻 {level} 級{beast}）出巢，朝{victim.Name}湧來，約 {weeks} 週後到"));
                         continue;
@@ -498,7 +530,8 @@ public static class DemoMonsters
             // 第 08-42 章：海上的怪物只能靠海戰——出得了海的聚落派船隊。
             var hunter = left <= 0 || exp is not null ? null : living.Where(s => !taken.Contains(s.Id) && !strikes.ContainsKey(s.Id)
                     && !marching.Contains(s.Id) // 第 08-50 章：一個聚落同時只派一支遠征軍
-                    && (!sea || sails?.Invoke(s.Id) == true)
+                    && (sea ? sails?.Invoke(s.Id) == true // 第 08-67 章：陸路到不了的地下城，出得了海的聚落才坐船去
+                        : LandReach(map, nest.Dungeon.Cell, new DemoCellRef(s.Column, s.Row)) || sails?.Invoke(s.Id) == true)
                     && residents(s.Id) >= TempHuntMinResidents
                     && Distance(s) <= (expedition(s.Id).Fighters > 0 ? TempSoldierHuntReach : TempHuntReach)
                     && (DemoCombat.CanClear(expedition(s.Id), level) || left > SuppressFloor(nest.Dungeon))) // 第 08-50 章：殺不光又已壓到下限就不白跑
@@ -509,7 +542,7 @@ public static class DemoMonsters
             {
                 // 第 08-50 章：有士兵的討伐是遠征——先走到地下城，之後每週攻一層。
                 var party = expedition(hunter.Id);
-                var weeks = MarchWeeks(new DemoCellRef(hunter.Column, hunter.Row), nest.Dungeon.Cell, TempExpeditionCellsPerWeek);
+                var weeks = MarchWeeks(map, new DemoCellRef(hunter.Column, hunter.Row), nest.Dungeon.Cell, TempExpeditionCellsPerWeek);
                 marching.Add(hunter.Id);
                 departures.Add((hunter.Id, DemoSettlementEventKind.ExpeditionSetOut, nest.CellId, weeks,
                     $"派{Party(party)}遠征{nest.Dungeon.Name}（{nest.Dungeon.Layers} 層、{left} 隻 {level} 級怪物），約 {weeks} 週後抵達"));

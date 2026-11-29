@@ -462,6 +462,17 @@ public static class DemoWorldChronicle
         Part(DemoChronicleCategory.Famine, "餓死紀錄");
         Part(DemoChronicleCategory.Disaster, "天災");
         Part(DemoChronicleCategory.Wilds, "野外險境");
+        // 第 08-67 章：其他類型的各地大事也要數到（原本只有建設、信仰等的年份合計是空的，跟「有各地大事」對不上）。
+        Part(DemoChronicleCategory.Building, "建設");
+        Part(DemoChronicleCategory.Faith, "信仰");
+        Part(DemoChronicleCategory.Culture, "文化");
+        Part(DemoChronicleCategory.Knowledge, "技術");
+        Part(DemoChronicleCategory.Representative, "人物");
+        Part(DemoChronicleCategory.Migration, "遷徙");
+        Part(DemoChronicleCategory.Population, "人口");
+        Part(DemoChronicleCategory.Hunger, "缺糧");
+        Part(DemoChronicleCategory.Farmland, "農田");
+        Part(DemoChronicleCategory.Era, "時代");
         return string.Join("、", parts);
     }
 

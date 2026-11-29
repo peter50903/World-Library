@@ -99,6 +99,18 @@ public partial class ObserverRoot
             "勢力模式：看誰統治哪裡（每個顏色一個勢力：國王連同歸附他的城鎮、村莊）");
         _mapRealmButton.Pressed += () => SetMapMode(DemoHexMap.Mode.Realm);
         row.AddChild(_mapRealmButton);
+        // 第 08-60 章：模式說明只在滑鼠移到按鈕上時出現（按鈕本身不再另外跳出系統提示，免得兩個框疊在一起）。
+        _modeHelpButtons.Clear();
+        foreach (var (button, mode) in new[]
+        {
+            (_mapTerrainButton, DemoHexMap.Mode.Terrain), (_mapFoodButton, DemoHexMap.Mode.Food), (_mapLineageButton, DemoHexMap.Mode.Lineage),
+            (_mapKnowledgeButton, DemoHexMap.Mode.Knowledge), (_mapCultureButton, DemoHexMap.Mode.Culture), (_mapFaithButton, DemoHexMap.Mode.Faith),
+            (_mapRealmButton!, DemoHexMap.Mode.Realm)
+        })
+        {
+            button.TooltipText = "";
+            _modeHelpButtons.Add((button, mode));
+        }
         _foodLegend = new RichTextLabel
         {
             BbcodeEnabled = true,
@@ -222,7 +234,7 @@ public partial class ObserverRoot
     {
         if (_foodLegend is null)
             return;
-        var text = LegendFor(_hexMap.MapMode);
+        var text = LegendFor(_modeHelpShown ?? _hexMap.MapMode);
         if (text != _foodLegend.Text)
         {
             _foodLegend.Text = text;
@@ -549,10 +561,75 @@ public partial class ObserverRoot
         _modalPanel.CustomMinimumSize = new Vector2(Math.Min(640f, size.X - 32f), Math.Min(520f, size.Y - 96f)); // TEMP
     }
 
-    /// <summary>【TEMP】第 08-52 章：圖例小框的寬上限與預設高（排好字之後依內容調整，最高 TempLegendMaxHeight）。</summary>
-    private const int TempLegendWidth = 900, TempLegendHeight = 96, TempLegendMaxHeight = 150;
+    /// <summary>【TEMP】第 08-52 章：圖例小框的寬上限與預設高（排好字之後依內容調整，最高 TempLegendMaxHeight）；第 08-60 章改成滑鼠移入的說明框，寬 560、最高 220。</summary>
+    private const int TempLegendWidth = 560, TempLegendHeight = 96, TempLegendMaxHeight = 220;
 
     private int _legendBottom;
+
+    /// <summary>第 08-60 章：地圖模式按鈕（滑鼠移上去才顯示那個模式的說明）。</summary>
+    private readonly List<(Button Button, DemoHexMap.Mode Mode)> _modeHelpButtons = new();
+
+    /// <summary>第 08-60 章：說明框目前顯示哪個模式（null＝沒顯示）、什麼時候收起。</summary>
+    private DemoHexMap.Mode? _modeHelpShown;
+
+    private ulong _modeHelpHideMs;
+
+    /// <summary>【TEMP】第 08-60 章：滑鼠離開按鈕（也不在說明框上）多久後收起說明框（毫秒；留一點時間把滑鼠移到框裡點名字）。</summary>
+    private const ulong TempModeHelpLingerMs = 350;
+
+    /// <summary>
+    /// 第 08-60 章（使用者 2026-11-29：功能說明太顯眼，滑鼠移到按鈕上面再顯示就好）：每幀看滑鼠在哪個模式按鈕上——
+    /// 在按鈕上就在那顆按鈕正上方顯示說明；移到說明框裡也保留（裡面的名字可以點）；都離開一小段時間後收起。
+    /// </summary>
+    private void UpdateModeHelp()
+    {
+        if (_legendPanel is null || _modeHelpButtons.Count == 0)
+            return;
+        var mouse = _hud.GetGlobalMousePosition();
+        var now = Time.GetTicksMsec();
+        (Button Button, DemoHexMap.Mode Mode)? over = null;
+        foreach (var entry in _modeHelpButtons)
+            if (entry.Button.IsVisibleInTree() && entry.Button.GetGlobalRect().HasPoint(mouse))
+                over = entry;
+        if (over is { } hit)
+        {
+            _modeHelpHideMs = now + TempModeHelpLingerMs;
+            if (_modeHelpShown != hit.Mode)
+            {
+                _modeHelpShown = hit.Mode;
+                _foodLegend.Text = LegendFor(hit.Mode);
+                PlaceModeHelp(hit.Button);
+            }
+            return;
+        }
+        if (_modeHelpShown is null)
+            return;
+        if (_legendPanel.GetGlobalRect().HasPoint(mouse))
+            _modeHelpHideMs = now + TempModeHelpLingerMs;
+        else if (now >= _modeHelpHideMs)
+            HideModeHelp();
+    }
+
+    private void HideModeHelp()
+    {
+        _modeHelpShown = null;
+        _legendPanel.Visible = false;
+        _hexMap.FocusGroup = null;
+    }
+
+    /// <summary>第 08-60 章：說明框放在按鈕正上方（左右不超出畫面），高度依內容。</summary>
+    private void PlaceModeHelp(Button button)
+    {
+        var width = Math.Min(TempLegendWidth, (int)_hud.Size.X - 16);
+        var rect = button.GetGlobalRect();
+        var hudOrigin = _hud.GetGlobalRect().Position;
+        var x = Math.Clamp(rect.GetCenter().X - hudOrigin.X - width / 2f, 8f, Math.Max(8f, _hud.Size.X - width - 8f));
+        _legendBottom = (int)Math.Max(0f, rect.Position.Y - hudOrigin.Y - 6f);
+        _legendPanel.Position = new Vector2(x, Math.Max(0, _legendBottom - TempLegendHeight));
+        _legendPanel.Size = new Vector2(width, TempLegendHeight);
+        _legendPanel.Visible = true;
+        Callable.From(FitLegend).CallDeferred();
+    }
 
     /// <summary>第 08-52 章：圖例小框的高度跟著字的行數，底邊貼在功能列上方。</summary>
     private void FitLegend()
@@ -570,15 +647,9 @@ public partial class ObserverRoot
         if (_toolbarPanel is null)
             return;
         Place(_toolbarPanel, frame.Toolbar, true);
-        // 圖例放在功能列正上方（糧食模式才顯示）。
-        var showLegend = true; // 第 08-18i 章：每個模式都有圖例（至少寫出目前是哪個模式）
-        // 第 08-52 章：放在功能列上方、詳情面板右邊（不壓到左邊的聚落頁），寬到右側面板為止；高度依內容（FitLegend）。
-        var left = _detailOpen ? Math.Max(frame.Toolbar.X, frame.Detail.X + frame.Detail.Width + 8) : frame.Toolbar.X;
-        var right = _rightView != RightView.None ? frame.Console.X - 8 : (int)_hud.Size.X - 8;
-        var legendWidth = Math.Max(1, Math.Min(TempLegendWidth, right - left));
-        _legendBottom = Math.Max(0, frame.Toolbar.Y - 4);
-        Place(_legendPanel, new HudRect(left, Math.Max(0, _legendBottom - TempLegendHeight), legendWidth, TempLegendHeight), showLegend);
-        Callable.From(FitLegend).CallDeferred();
+        // 第 08-60 章：模式說明改成滑鼠移到按鈕上才顯示（UpdateModeHelp），版面變動時先收起。
+        if (_legendPanel is not null)
+            HideModeHelp();
         SizeModal();
     }
 

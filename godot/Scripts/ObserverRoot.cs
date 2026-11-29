@@ -1299,6 +1299,7 @@ public partial class ObserverRoot : Control
         if (days > 0)
             AdvancePlayback(days); // #95: stops on the day a major event appears.
         ExpireLetters(); // 第 08-52 章：通知照時間淡出（暫停時也會消失）
+        UpdateModeHelp(); // 第 08-60 章：滑鼠在地圖模式按鈕上才顯示說明
     }
 
     private void TogglePlayback()
@@ -1530,6 +1531,8 @@ public partial class ObserverRoot : Control
         _hexMap.WorldAge = _world.Age; // 第 12-2j 章：政治地圖的時代氛圍
         _hexMap.TradeLinks = DemoFoodTrade.Links(_world); // 第 08-23 章：商路
         _hexMap.SeaLanes = _world.SeaLanes(); // 第 08-42 章：航線
+        _hexMap.PortSites = _world.Ports().Select(s => s.Id).ToHashSet(); // 第 08-67 章：港口與船
+        _hexMap.SailSites = _world.Sites.Settlements.Where(s => !s.IsRuin && _world.CanSail(s.Id)).Select(s => s.Id).ToHashSet();
         _hexMap.Battlefields = Battlefields(); // 第 08-46 章：野戰的戰場
         _hexMap.Kingdoms = _world.KingdomHeads().ToHashSet(); // 第 08-24 章：王國的名字寫「某某王國」
         Part("M_Trade");
