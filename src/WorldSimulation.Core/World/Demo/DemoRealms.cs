@@ -46,6 +46,9 @@ public sealed record DemoRealmContext(
     /// <summary>第 08-6c 章：某一週的世界時代（混沌時代忠誠降低）；沒給＝希望時代（測試）。</summary>
     public Func<int, DemoAge>? AgeOfWeek { get; init; }
 
+    /// <summary>第 08-82 章：信仰的聖地（信仰編號 → 聖地聚落編號；沒給＝不打聖地之戰）。</summary>
+    public Func<int, int?>? HolySiteOf { get; init; }
+
     /// <summary>第 08-22g 章：兩個信仰的敵意（1＝誤入歧途、2＝敵對；見 <see cref="DemoFaiths.Hostility"/>）；沒給＝不同信仰一律敵對（測試）。</summary>
     public Func<int, int, int>? FaithHostility { get; init; }
 

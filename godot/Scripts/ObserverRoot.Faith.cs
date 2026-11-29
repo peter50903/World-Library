@@ -201,7 +201,7 @@ public partial class ObserverRoot
         _faithBody.AddChild(head);
 
         // 聖地：在誰手裡（CK3：聖地被誰控制）。
-        if (_world.Sites.Settlements.FirstOrDefault(s => s.Id == shown.FounderSettlementId) is { } holy)
+        if (_world.Sites.Settlements.FirstOrDefault(s => s.Id == shown.HolySite) is { } holy) // 第 08-82 章
         {
             var owner = _hexMap.Territory.RealmOf(holy.Id);
             var ownerFaith = state.MainFaithOf(owner);

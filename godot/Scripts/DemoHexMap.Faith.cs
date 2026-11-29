@@ -21,13 +21,16 @@ public partial class DemoHexMap
     /// <summary>第 08-54 章：聖地（信仰誕生的聚落 → 信仰；ObserverRoot 刷新時注入）。</summary>
     public IReadOnlyDictionary<int, int> HolySiteFaiths { get; set; } = new Dictionary<int, int>();
 
+    /// <summary>第 08-82 章：每座聖地被哪些（還有信徒的）信仰奉為聖地——兩個以上就是爭奪中的聖地。</summary>
+    public IReadOnlyDictionary<int, IReadOnlyList<int>> HolySiteClaimants { get; set; } = new Dictionary<int, IReadOnlyList<int>>();
+
     /// <summary>【TEMP】分裂出來的信仰每一代色相偏多少、明度變多少。</summary>
     private const float TempSchismHueStep = 0.035f, TempSchismValueStep = 0.16f;
 
     /// <summary>第 08-55 章：從信仰視窗「在地圖上看」——框起這個信仰的範圍、聖地閃動（鏡頭不動）。</summary>
     public void SelectFaith(int faithId)
     {
-        var holy = HolySiteFaiths.FirstOrDefault(kv => kv.Value == faithId).Key;
+        var holy = HolySiteClaimants.FirstOrDefault(kv => kv.Value.Contains(faithId)).Key; // 第 08-82 章：認的那一座
         Highlight = holy != 0 && SiteCell(holy) is { } cell ? (cell.Column, cell.Row) : null;
         _selectedFaith = faithId; // 要在 Highlight 之後（換框選會清掉選到的信仰）
         _areaPick = null;
@@ -119,7 +122,7 @@ public partial class DemoHexMap
             var center = PoliticalCenter(origin, cellPx, site.Column, site.Row);
             if (!view.HasPoint(center))
                 continue;
-            var chosen = _selectedFaith == faithId;
+            var chosen = _selectedFaith == faithId || HolySiteClaimants.TryGetValue(siteId, out var claimed) && claimed.Contains(_selectedFaith);
             if (chosen)
                 _animatedOnScreen = true;
             var size = Mathf.Clamp(cellPx * 0.9f, 22f, 48f) * (chosen ? 1.25f : 1f);
@@ -128,7 +131,8 @@ public partial class DemoHexMap
             DrawCircle(badge, size * 0.75f, new Color(gold, chosen ? 0.18f + 0.22f * pulse : 0.16f));
             DrawArc(badge, size * 0.68f, 0f, Mathf.Tau, 40, new Color(gold, 0.95f), chosen ? 3f + 2f * pulse : 2.5f, true);
             DrawFaithBadge(badge, size, faithId, 1f);
-            const string text = "聖地";
+            // 第 08-82 章：徽章是握著聖地的信仰；兩個以上信仰奉它為聖地時寫「聖地·N 教爭奪」。
+            var text = HolySiteClaimants.TryGetValue(siteId, out var claim) && claim.Count >= 2 ? $"聖地·{claim.Count} 教爭奪" : "聖地";
             var width = font.GetStringSize(text, HorizontalAlignment.Left, -1, 12).X;
             var at = badge + new Vector2(-width / 2f, size * 0.75f + 12f);
             DrawStringOutline(font, at, text, HorizontalAlignment.Left, -1, 12, 4, new Color(0.10f, 0.07f, 0.04f, 0.9f));

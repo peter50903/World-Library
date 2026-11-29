@@ -1567,10 +1567,13 @@ public partial class ObserverRoot : Control
         _hexMap.FaithOf = Same(_hexMap.FaithOf, _world.Sites.Settlements.Where(s => _world.Culture.Faith.MainFaithOf(s.Id) is not null)
             .ToDictionary(s => s.Id, s => _world.Culture.Faith.MainFaithOf(s.Id)!.Value));
         _hexMap.FaithOrder = _world.Culture.Faith.Faiths.Select(f => f.Id).ToList();
-        _hexMap.HolySites = _world.Culture.Faith.Faiths.Where(f => f.ExtinctWeek == 0).Select(f => f.FounderSettlementId).ToHashSet();
+        _hexMap.HolySites = _world.Culture.Faith.Faiths.Where(f => f.ExtinctWeek == 0).Select(f => f.HolySite).ToHashSet(); // 第 08-82 章
         _hexMap.FaithParents = _world.Culture.Faith.Faiths.ToDictionary(f => f.Id, f => f.ParentId); // 第 08-54 章：信仰家族的顏色
-        _hexMap.HolySiteFaiths = _world.Culture.Faith.Faiths.Where(f => f.ExtinctWeek == 0)
-            .GroupBy(f => f.FounderSettlementId).ToDictionary(g => g.Key, g => g.OrderBy(f => f.Id).First().Id); // 第 08-54 章：聖地
+        // 第 08-54 章：聖地；第 08-82 章：一座聖地可以被好幾個信仰奉為聖地——徽章畫握著它的信仰（聖地聚落的主要信仰），沒人握著就畫最早的。
+        var claims = _world.Culture.Faith.Faiths.Where(f => f.ExtinctWeek == 0).GroupBy(f => f.HolySite).ToList();
+        _hexMap.HolySiteClaimants = claims.ToDictionary(g => g.Key, g => (IReadOnlyList<int>)g.OrderBy(f => f.Id).Select(f => f.Id).ToList());
+        _hexMap.HolySiteFaiths = claims.ToDictionary(g => g.Key,
+            g => _world.Culture.Faith.MainFaithOf(g.Key) is { } held && _world.Sites.Settlements.Any(s => s.Id == g.Key && !s.IsRuin) ? held : g.OrderBy(f => f.Id).First().Id);
         _hexMap.SettlementScale = Same(_hexMap.SettlementScale, _world.Sites.Settlements.ToDictionary(s => s.Id,
             s => (_world.SettlementPopulation(s.Id), _world.ChronicleOf(s.Id).Tier))); // 第 08-11 章：五級
         // 第 08-19 章、第 08-19a 章：勢力範圍與隸屬由 Core 依建築、工作地與人走的路推得（同一週沿用）。

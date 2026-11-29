@@ -10,9 +10,15 @@ namespace WorldSimulation.Core.World.Demo;
 /// 第 08-8 章 B3：一個信仰（48A：零信徒不刪除，<see cref="ExtinctWeek"/> 記滅絕週次；同 ID 復興時歸零）。
 /// <see cref="Tenets"/>＝核心信條（P04A，2～4 條）；<see cref="Doctrines"/>＝制度教義（P04B～P04J，依 06K）。
 /// 第 08-22g 章：<see cref="ParentId"/>＝由哪個信仰分裂出來（異端；不是＝0），用來判斷同源（誤入歧途）。
+/// 第 08-82 章：<see cref="HolySiteId"/>＝這個信仰的聖地（聚落編號；0＝舊存檔，聖地＝創立聚落）。聖地稀少：
+/// 新信仰在 <see cref="DemoFaiths.TempHolySpacing"/> 格內已有聖地時不另立，改認那一座（同一座聖地可以是好幾個信仰的聖地）。
 /// </summary>
 public sealed record DemoFaith(int Id, string Name, int FounderSettlementId, long FounderId, int FoundedWeek,
-    ImmutableList<string> Tenets, ImmutableList<string> Doctrines, int ExtinctWeek = 0, int ParentId = 0);
+    ImmutableList<string> Tenets, ImmutableList<string> Doctrines, int ExtinctWeek = 0, int ParentId = 0, int HolySiteId = 0)
+{
+    /// <summary>第 08-82 章：聖地所在的聚落。</summary>
+    public int HolySite => HolySiteId != 0 ? HolySiteId : FounderSettlementId;
+}
 
 /// <summary>
 /// 第 08-8 章 B3：信仰狀態。聚落與途中隊伍的背景人口只存信仰比例（千分比；信仰編號 0＝無信仰，沿用文化的比例紀錄型別）；
@@ -45,7 +51,7 @@ public sealed record DemoFaithState(
         => Representatives.FirstOrDefault(r => r.RepresentativeId == representativeId)?.CultureId ?? 0;
 
     public string Fingerprint()
-        => string.Concat(Faiths.Select(f => $"rel{f.Id}:{f.Name}:{f.FounderSettlementId}/{f.FounderId}@{f.FoundedWeek}:{string.Join('+', f.Tenets)}|{string.Join('+', f.Doctrines)}x{f.ExtinctWeek}^{f.ParentId};"))
+        => string.Concat(Faiths.Select(f => $"rel{f.Id}:{f.Name}:{f.FounderSettlementId}>{f.HolySite}/{f.FounderId}@{f.FoundedWeek}:{string.Join('+', f.Tenets)}|{string.Join('+', f.Doctrines)}x{f.ExtinctWeek}^{f.ParentId};"))
            + string.Concat(Settlements.Select(s => $"sr{s.SettlementId}=" + string.Join(',', s.Shares.Select(x => $"{x.CultureId}:{x.Permille}")) + ";"))
            + string.Concat(Batches.Select(s => $"br{s.BatchId}=" + string.Join(',', s.Shares.Select(x => $"{x.CultureId}:{x.Permille}")) + ";"))
            + string.Concat(Representatives.Select(r => $"rr{r.RepresentativeId}={r.CultureId};"));
@@ -70,6 +76,28 @@ public static class DemoFaiths
 
     /// <summary>【TEMP】信仰的勢力範圍（格）：接觸既有信仰、鄰近傳播都用這個距離（原 6 格；第 08-13 章改 3 格，遠方聚落各自創立信仰）。</summary>
     public const int TempRange = 3;
+
+    /// <summary>
+    /// 第 08-82 章【TEMP】稀少聖地（使用者 2026-11-29：聖地太多，一定範圍內只能有一個聖地，讓各宗教來搶）：
+    /// 兩座聖地至少相隔幾格；朝聖傳教每個附近信徒聚落的壓力（萬分比）與最多算幾個聚落。
+    /// </summary>
+    public const int TempHolySpacing = 8, TempPilgrimRate = 12, TempPilgrimMaxNear = 5;
+
+    /// <summary>第 08-82 章：在 <paramref name="place"/> 創立信仰時認的聖地——<see cref="TempHolySpacing"/> 格內最近的現有聖地；沒有就是它自己。</summary>
+    public static int HolySiteFor(IEnumerable<DemoFaith> faiths, DemoWorldSites sites, DemoHexWorld map, DemoSettlement place)
+    {
+        ArgumentNullException.ThrowIfNull(faiths);
+        ArgumentNullException.ThrowIfNull(sites);
+        ArgumentNullException.ThrowIfNull(place);
+        var near = faiths.Select(f => f.HolySite).Distinct()
+            .Select(id => sites.Settlements.FirstOrDefault(s => s.Id == id))
+            .Where(s => s is not null)
+            .Select(s => (Site: s!, Distance: DemoKnowledge.Distance(map, place, s!)))
+            .Where(x => x.Distance <= TempHolySpacing)
+            .OrderBy(x => x.Distance).ThenBy(x => x.Site.Id)
+            .FirstOrDefault();
+        return near.Site?.Id ?? place.Id;
+    }
 
     /// <summary>第 08-22d 章【TEMP】異端分裂：每幾週檢查一次（每個聚落錯開）；信仰創立滿幾週後才會分裂；離聖地幾格以上算遙遠；每次的機率。</summary>
     public const int TempSchismCheckWeeks = 52, TempSchismMinWeeks = 1040, TempSchismDistance = 12, TempSchismPercent = 6;
@@ -232,7 +260,7 @@ public static class DemoFaiths
         var factors = new List<(string, int)> { ("基本", TempFervorBase) };
         if (faith is null)
             return (TempFervorBase, factors);
-        var holy = living.Any(s => s.Id == faith.FounderSettlementId) && mainOf(faith.FounderSettlementId) == faith.Id;
+        var holy = living.Any(s => s.Id == faith.HolySite) && mainOf(faith.HolySite) == faith.Id; // 第 08-82 章
         factors.Add(holy ? ("聖地在手", TempFervorHolySite) : ("失去聖地", TempFervorHolySiteLost));
         var settlements = living.Count(s => mainOf(s.Id) == faith.Id);
         if (settlements > 0)
@@ -302,14 +330,16 @@ public static class DemoFaiths
             var founder = representatives.Concat(report.Appointments).Where(r => r.SettlementId == site.Id)
                 .OrderBy(r => r.Role).ThenBy(r => r.Id).FirstOrDefault();
             var (tenets, doctrines) = Draw(cultureTraits(site.Id), i => Draw(registry, id, 1000 + i));
-            var faith = new DemoFaith(id, $"{site.Name}祖靈信仰", site.Id, founder?.Id ?? 0, week, tenets, doctrines);
+            var holySite = HolySiteFor(faiths, sites, map, site); // 第 08-82 章：附近已有聖地就認那一座
+            var faith = new DemoFaith(id, $"{site.Name}祖靈信仰", site.Id, founder?.Id ?? 0, week, tenets, doctrines, HolySiteId: holySite);
             faiths.Add(faith);
             settlements[site.Id] = Convert(Of(site.Id), id, TempFounderRate * SpreadPercent(faith) / 100);
             if (founder is not null)
                 reps[founder.Id] = id;
             events.Add(new DemoSettlementEvent(week, report.WorldTime, site.Id, site.Name, DemoSettlementEventKind.FaithFounded, id,
                 $"{(founder is null ? "族人" : $"{DemoRepresentative.RoleName(founder.Role, tierOf?.Invoke(site.Id) ?? DemoSettlementTier.Village)}{founder.Name}")}創立「{faith.Name}」"
-                + $"（信條：{string.Join("、", tenets.Select(EntryName))}）",
+                + $"（信條：{string.Join("、", tenets.Select(EntryName))}）"
+                + (holySite != site.Id ? $"，奉鄰近的{sites.Settlements.FirstOrDefault(x => x.Id == holySite)?.Name ?? ""}為聖地" : ""),
                 EventId: nextEventId++, CauseEventId: e.EventId));
         }
 
@@ -318,10 +348,10 @@ public static class DemoFaiths
         // 信條與教義依自己的文化重抽，本聚落原本的信徒與代表人物全部改信新信仰。一週最多一個。
         foreach (var s in living.Where(s => week % TempSchismCheckWeeks == s.Id % TempSchismCheckWeeks))
         {
-            if (Main(s.Id) is not { } fid || faiths.FirstOrDefault(x => x.Id == fid) is not { } old || old.FounderSettlementId == s.Id
+            if (Main(s.Id) is not { } fid || faiths.FirstOrDefault(x => x.Id == fid) is not { } old || old.FounderSettlementId == s.Id || old.HolySite == s.Id
                 || week - old.FoundedWeek < TempSchismMinWeeks || faiths.Any(x => x.FounderSettlementId == s.Id && x.ExtinctWeek == 0))
                 continue;
-            var holy = sites.Settlements.FirstOrDefault(x => x.Id == old.FounderSettlementId);
+            var holy = sites.Settlements.FirstOrDefault(x => x.Id == old.HolySite); // 第 08-82 章
             if (holy is not null && !holy.IsRuin && DemoKnowledge.Distance(map, s, holy) < TempSchismDistance)
                 continue;
             // 第 08-22g 章：狂熱度低的信仰容易分裂（×(150−狂熱度)%）。
@@ -331,7 +361,8 @@ public static class DemoFaiths
             var founder = representatives.Concat(report.Appointments).Where(r => r.SettlementId == s.Id)
                 .OrderBy(r => r.Role).ThenBy(r => r.Id).FirstOrDefault();
             var (tenets, doctrines) = Draw(cultureTraits(s.Id), i => Draw(registry, id, 1000 + i));
-            var heresy = new DemoFaith(id, $"{s.Name}教派", s.Id, founder?.Id ?? 0, week, tenets, doctrines, ParentId: old.Id); // 第 08-22g 章：記下母信仰
+            var heresy = new DemoFaith(id, $"{s.Name}教派", s.Id, founder?.Id ?? 0, week, tenets, doctrines, ParentId: old.Id, // 第 08-22g 章：記下母信仰
+                HolySiteId: HolySiteFor(faiths, sites, map, s)); // 第 08-82 章：附近已有聖地就認那一座（異端多半另尋遠方，遠了才自立聖地）
             faiths.Add(heresy);
             settlements[s.Id] = Of(s.Id).Select(x => x.CultureId == fid ? x with { CultureId = id } : x).ToList();
             foreach (var r in representatives.Concat(report.Appointments).Where(r => r.SettlementId == s.Id && reps.GetValueOrDefault(r.Id) == fid))
@@ -386,6 +417,35 @@ public static class DemoFaiths
                         EventId: nextEventId++));
                 }
             }
+        // 第 08-82 章【TEMP】朝聖傳教（文明帝國的宗教壓力）：認同一座聖地、但沒握著它的信仰，各自依附近
+        // （TempHolySpacing 格內）以它為主要信仰的聚落數（最多 TempPilgrimMaxNear）與狂熱度施壓；壓力最大的那個每週讓聖地聚落
+        // 的其他信徒改信一點（握著聖地的信仰狂熱度越高越守得住）。主要信仰換掉時記「聖地易手」。
+        var holders = living.ToDictionary(s => s.Id, s => Main(s.Id));
+        foreach (var claim in faiths.Where(f => f.ExtinctWeek == 0).GroupBy(f => f.HolySite).OrderBy(g => g.Key))
+        {
+            if (living.FirstOrDefault(s => s.Id == claim.Key) is not { } shrine)
+                continue;
+            var holder = holders[shrine.Id];
+            var best = claim.Where(f => f.Id != holder)
+                .Select(f => (Faith: f, Near: living.Count(o => holders[o.Id] == f.Id && DemoKnowledge.Distance(map, shrine, o) <= TempHolySpacing)))
+                .Where(x => x.Near > 0)
+                .Select(x => (x.Faith, Rate: TempPilgrimRate * Math.Min(x.Near, TempPilgrimMaxNear) * SpreadPercent(x.Faith) / 100
+                    * Math.Clamp(100 + fervor.GetValueOrDefault(x.Faith.Id, TempFervorBase) - (holder is { } h ? fervor.GetValueOrDefault(h, TempFervorBase) : 0), 20, 200) / 100))
+                .OrderByDescending(x => x.Rate).ThenBy(x => x.Faith.Id)
+                .FirstOrDefault();
+            if (best.Faith is null || best.Rate <= 0)
+                continue;
+            var before = Of(shrine.Id);
+            var after = ConvertAll(before, best.Faith.Id, best.Rate);
+            if (ReferenceEquals(after, before))
+                continue;
+            settlements[shrine.Id] = after;
+            if (Main(shrine.Id) == best.Faith.Id && holder != best.Faith.Id)
+                events.Add(new DemoSettlementEvent(week, report.WorldTime, shrine.Id, shrine.Name, DemoSettlementEventKind.FaithConverted, best.Faith.Id,
+                    $"聖地易手：朝聖的信徒越聚越多，多數人改信「{best.Faith.Name}」"
+                    + (holder is { } was ? $"（原本信「{faiths.FirstOrDefault(f => f.Id == was)?.Name ?? ""}」）" : ""),
+                    EventId: nextEventId++));
+        }
         foreach (var id in settlements.Keys.Where(id => settlements[id].All(x => x.CultureId == 0)).ToList())
             settlements.Remove(id);
         foreach (var id in batches.Keys.Where(id => batches[id].All(x => x.CultureId == 0)).ToList())
