@@ -319,16 +319,18 @@ void fragment() {
 		vec3 htex = mix(gtex, vec3(0.40, 0.35, 0.26) * (luma(gtex) / 0.47), 0.45 + 0.35 * hmask) * (1.0 - 0.12 * hmask);
 		vec3 base = mix(gtex, htex, clamp(hill * 1.3, 0.0, 1.0));
 		// 森林邊緣依樹冠的明暗一叢叢咬進草原（高度混合），不是兩種顏色的漸層。
-		float crown = (luma(ftex) / 0.25 - 1.0) * 0.30;
-		float fwt = smoothstep(0.40, 0.60, forest + crown);
+		// 第 08-65 章（第 1 步收尾）：交界窄一點、樹冠明暗影響大一點，邊緣是一叢叢清楚的樹冠（原本偏糊）；離海岸 0.3 格內不長樹，留出沙灘。
+		float crown = (luma(ftex) / 0.25 - 1.0) * 0.38;
+		float shore = smoothstep(0.08, 0.38, -sd);
+		float fwt = smoothstep(0.46, 0.54, forest + crown) * shore;
 		// 樹林往右下投影子到草地上（光從左上）。
-		float fshadow = smoothstep(0.40, 0.60, land_mix(cs - vec2(0.10, 0.10)).y + crown);
+		float fshadow = smoothstep(0.46, 0.54, land_mix(cs - vec2(0.10, 0.10)).y + crown) * shore;
 		base *= 1.0 - max(fshadow - fwt, 0.0) * 0.26;
 		base = mix(base, ftex, fwt);
 		// 地勢的明暗沿用雜訊高度（丘陵越密越明顯）；第 2 步改成由地形推的高度圖。
 		vec3 rground = base * (1.0 + (lit - 0.5) * (0.03 + hill * 0.65));
 		// 沙灘：陸地靠海的一窄條（樣張的沙色）。
-		float rbeach = (1.0 - smoothstep(0.0, 0.34, -sd)) * (1.0 - is_water) * (1.0 - hill * 0.6) * (1.0 - fwt * 0.7);
+		float rbeach = (1.0 - smoothstep(0.0, 0.30, -sd)) * (1.0 - is_water) * (1.0 - hill * 0.6);
 		rground = mix(rground, vec3(0.84, 0.76, 0.62) * (0.95 + 0.10 * vnoise(cell * 7.0)), rbeach * 0.80);
 		ground = rground;
 	} else {
@@ -349,7 +351,7 @@ void fragment() {
 	// 第 08-59 章：寫實地形上照中距離樣張——勢力色只換色相、保留地面的明暗與紋理（草原、森林看得出來），濃度也淡一些。
 	vec3 hue_only = clamp(fill.rgb / max(luma(fill.rgb), 0.08) * luma(ground) * 1.08, 0.0, 1.0);
 	political = mix(political, hue_only, tex_ready);
-	float wash = has_fill * clamp(politics * mix(1.0, 0.72, tex_ready) + band * 0.25, 0.0, 0.92);
+	float wash = has_fill * clamp(politics * mix(1.0, 0.62, tex_ready) + band * 0.25, 0.0, 0.92); // 第 08-65 章：中距離勢力色再淡一點（0.72→0.62）
 	vec3 col = mix(ground, political, wash);
 
 	// 第 08-41 章：紙地圖（遠看）——羊皮紙底、勢力是淡淡的水彩（邊界附近較濃）、丘陵畫墨線山形。
