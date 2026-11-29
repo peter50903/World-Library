@@ -1287,6 +1287,7 @@ public partial class ObserverRoot : Control
         if (days > 0)
             AdvancePlayback(days); // #95: stops on the day a major event appears.
         ExpireLetters(); // 第 08-52 章：通知照時間淡出（暫停時也會消失）
+        UpdateModeHelp(); // 第 08-60 章：滑鼠在地圖模式按鈕上才顯示說明
     }
 
     private void TogglePlayback()
