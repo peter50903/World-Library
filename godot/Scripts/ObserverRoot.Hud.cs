@@ -1116,6 +1116,7 @@ public partial class ObserverRoot
             Place(_timeStatus, new HudRect(frame.Time.X, Math.Max(0, frame.Time.Y - 22), frame.Time.Width, 20), true);
         PlaceToolbarRow(frame);
         PlaceLetters(frame); // 第 08-18i 章
+        PlaceConflictCards(frame); // 第 08-80 章
         _consoleToggle.SetPressedNoSignal(_rightView == RightView.Console);
         _outlinerToggle.SetPressedNoSignal(_rightView == RightView.Outliner);
         _chronicleToggle?.SetPressedNoSignal(_rightView == RightView.Chronicle);
