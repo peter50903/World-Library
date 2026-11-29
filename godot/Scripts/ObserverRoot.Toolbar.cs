@@ -21,7 +21,6 @@ public partial class ObserverRoot
     private Button? _mapRealmButton; // 第 08-19 章
     private Button _mapKnowledgeButton = null!; // 第 08-10a 章 V4
     private string _foodLegendText = string.Empty;
-    private Button _devToolsToggle = null!;
     private RichTextLabel _foodLegend = null!;
     private PanelContainer _legendPanel = null!;
     private PanelContainer _toolbarPanel = null!;
@@ -317,21 +316,11 @@ public partial class ObserverRoot
         _toolDev = ToolButton(ArtAssets.UiDev, "開發", "開發資訊：世界狀態、本週帳目、糧食診斷、逐日推進與週結算文字（開發用）");
         _toolDev.Pressed += () => ToggleModal("dev");
         row.AddChild(_toolDev);
-        // 第 05-1 章：開發用的東西預設收起來（家系地圖模式與開發資訊），按「開發工具」才出現。
-        // 第 08-72 章（使用者 2026-11-29：不需要知識模式）：知識模式的按鈕一律不顯示（模式本身留給冒煙測試）。
-        _mapLineageButton.Visible = false;
+        // 第 08-75 章（使用者 2026-11-29：不需要有開發者功能）：「開發資訊」與「開發工具」兩個按鈕拿掉（視窗留給冒煙測試）；
+        // 家系模式改成一般的地圖模式，一直顯示（第 08-71 章起它跟勢力模式一樣寫家系名稱）。
+        // 第 08-72 章：知識模式的按鈕一律不顯示。
         _mapKnowledgeButton.Visible = false;
         _toolDev.Visible = false;
-        _devToolsToggle = ToolButton(ArtAssets.UiDevTools, "開發工具", "顯示／隱藏開發用的功能：家系地圖模式、開發資訊");
-        _devToolsToggle.ToggleMode = true;
-        _devToolsToggle.SelfModulate = new Color(1, 1, 1, 0.5f); // 第 05-2 章：關閉時變暗（扁平圖示按鈕沒有按下底色）
-        _devToolsToggle.Toggled += on =>
-        {
-            _mapLineageButton.Visible = on;
-            _toolDev.Visible = on;
-            _devToolsToggle.SelfModulate = on ? Colors.White : new Color(1, 1, 1, 0.5f);
-        };
-        row.AddChild(_devToolsToggle);
 
         BuildModalHost();
         BuildHoldingPage(); // 第 08-33 章：領地大圖（從聚落詳情打開）
