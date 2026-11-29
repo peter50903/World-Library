@@ -13,6 +13,8 @@ public sealed class DemoMapSizeTests
     [InlineData(DemoMapSize.Medium, 24, 16)]
     [InlineData(DemoMapSize.Large, 72, 48)]
     [InlineData(DemoMapSize.Huge, 128, 88)]
+    [InlineData(DemoMapSize.Wide, 48, 32)]
+    [InlineData(DemoMapSize.Vast, 100, 68)]
     public void EverySize_HasItsGrid_DrawCount_RiverAndFords(DemoMapSize size, int columns, int rows)
     {
         var rng = RngRegistry.Create(42);
@@ -35,6 +37,19 @@ public sealed class DemoMapSizeTests
         }
         Assert.Equal(0, map.MainWaterway[0].Row);
         Assert.InRange(map.Routes.Fords.Count, 1, DemoHexWorld.RiversFor(columns) * Math.Max(1, rows / DemoHexWorld.TempRowsPerFord));
+    }
+
+    /// <summary>第 08-68 章：玩家選單是小 48×32、中 72×48、大 100×68、巨大 128×88（由小到大）；舊的小、中不在選單。</summary>
+    [Fact]
+    public void PlayerSizesAreTheFourBigOnesInOrder()
+    {
+        Assert.Equal(new[] { DemoMapSize.Wide, DemoMapSize.Large, DemoMapSize.Vast, DemoMapSize.Huge }, DemoMapSizes.Player);
+        Assert.Equal(new[] { "小", "中", "大", "巨大" }, DemoMapSizes.Player.Select(DemoMapSizes.Name));
+        var areas = DemoMapSizes.Player.Select(s => DemoMapSizes.Dimensions(s)).Select(d => d.Columns * d.Rows).ToList();
+        Assert.Equal(areas.OrderBy(a => a), areas);
+        Assert.DoesNotContain(DemoMapSize.Small, DemoMapSizes.Player);
+        Assert.DoesNotContain(DemoMapSize.Medium, DemoMapSizes.Player);
+        Assert.Contains("地圖 大（100×68）", WorldRecipe.ForSeeds(3, null, DemoMapSize.Vast).Describe(), StringComparison.Ordinal);
     }
 
     [Fact]

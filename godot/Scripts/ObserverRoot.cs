@@ -88,9 +88,19 @@ public partial class ObserverRoot : Control
         _ => DemoWeeklyTempConfig.Sample
     };
 
-    /// <summary>每次都建立全新的 Core 示範世界；Godot 不自行計算人口、食物或路線。</summary>
+    /// <summary>
+    /// 每次都建立全新的 Core 示範世界；Godot 不自行計算人口、食物或路線。
+    /// 第 08-68 章（使用者 2026-11-29：除了巨大世界之外的世界尺寸都太小）：一開始與「開始新的 TEMP 示範」改用中地圖（72×48）；
+    /// 冒煙測試照舊用小地圖（12×8，測試的期望值都依它）。
+    /// </summary>
     private static DemoObserverWorld CreateTempWorld(TempScenario scenario)
-        => new(DemoScenario.Sample(SeedFor(scenario)), ConfigFor(scenario)) { CompactHistory = true }; // 第 08-14 章第 3 節
+        => AnySmoke()
+            ? new(DemoScenario.Sample(SeedFor(scenario)), ConfigFor(scenario)) { CompactHistory = true } // 第 08-14 章第 3 節
+            : CreateTempWorld(scenario, WorldRecipe.ForSeeds(SeedFor(scenario), null, DemoMapSize.Large));
+
+    /// <summary>第 08-68 章：有沒有在跑任何冒煙測試或截圖（不引用其他靜態欄位：分散在不同檔的靜態欄位初始化順序不固定）。</summary>
+    private static bool AnySmoke() => System.Environment.GetEnvironmentVariables().Keys.Cast<object>().Select(k => k.ToString() ?? string.Empty)
+        .Any(k => k.StartsWith("WORLD_SIM_", StringComparison.Ordinal) && (k.EndsWith("_SMOKE", StringComparison.Ordinal) || k == "WORLD_SIM_MAP_SHOT"));
 
     /// <summary>第 02 章 a 節：玩家輸入的世界配方＋目前選的 TEMP 情境。</summary>
     private static DemoObserverWorld CreateTempWorld(TempScenario scenario, WorldRecipe recipe)
@@ -271,7 +281,8 @@ public partial class ObserverRoot : Control
         scenarioBox.AddChild(sizeRow);
         sizeRow.AddChild(new Label { Text = "地圖大小" });
         _mapSizePicker = new OptionButton { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        foreach (var size in Enum.GetValues<DemoMapSize>())
+        // 第 08-68 章：選單只列玩家的四種（小 48×32、中 72×48、大 100×68、巨大 128×88）；冒煙測試另外加上舊的小、中。
+        foreach (var size in DemoMapSizes.Player.Concat(AnySmoke() ? new[] { DemoMapSize.Small, DemoMapSize.Medium } : Array.Empty<DemoMapSize>()))
         {
             var (columns, rows) = DemoMapSizes.Dimensions(size);
             _mapSizePicker.AddItem($"{DemoMapSizes.Name(size)}（{columns}×{rows} 格）", (int)size);
@@ -996,7 +1007,8 @@ public partial class ObserverRoot : Control
         HideDetail(); // 第 05 章：換世界不殘留前一個世界的詳情。
         _worldSeedInput.Text = world.Recipe.WorldSeed.ToString(CultureInfo.InvariantCulture);
         _historySeedInput.Text = world.Recipe.HistorySeedInput?.ToString(CultureInfo.InvariantCulture) ?? "";
-        _mapSizePicker.Select(_mapSizePicker.GetItemIndex((int)world.Recipe.MapSize));
+        var sizeIndex = _mapSizePicker.GetItemIndex((int)world.Recipe.MapSize); // 第 08-68 章：舊尺寸的世界不在選單裡時選回預設（中）
+        _mapSizePicker.Select(sizeIndex >= 0 ? sizeIndex : _mapSizePicker.GetItemIndex((int)DemoMapSize.Large));
         _hexMap.World = world.Map;
         _hexMap.Sites = world.Sites;
         _cellInfo.Text = cellInfoText;
