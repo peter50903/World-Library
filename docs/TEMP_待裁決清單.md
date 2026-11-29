@@ -635,7 +635,7 @@
 | `godot/Scripts/ObserverRoot.PoliticalMap.cs` | 2 | 第 08-21 章政治地圖截圖的種子與年數（D9）；第 08-59 章截圖縮圖 WebP 品質 0.8 |
 | `godot/Scripts/ObserverRoot.Saga.cs` | 2 | 第 08-21 章史書分頁的要事關鍵字（王國、征服、英雄、傳說…以◆標出；D9）；第 08-58 章史書配色（深色墨水） |
 | `godot/Scripts/DemoHexMap.Political.cs` | 7 | 第 08-21 章政治地圖最大放大、省份重算間隔、填色濃度、勢力色票、獨立小聚落混羊皮紙色（D9）；第 12-2j 章世界時代的氛圍（黑暗時代夜色與四角壓暗、烈日偏暖、霜雪偏冷、混沌偏紅、奇蹟微光）；第 08-41 章到海岸的距離算到 16 格 |
-| `godot/Scripts/DemoHexMap.PoliticalOverlays.cs` | 5 | 第 08-21 章政治地圖三層分界、勢力名字級（D9）；第 08-23 章商路（中距離以上、流動的金色虛線）；第 08-56 章河流最窄比例、幾格後最窄、蜿蜒幅度、切圓次數 |
+| `godot/Scripts/DemoHexMap.PoliticalOverlays.cs` | 5 | 第 08-21 章政治地圖三層分界、勢力名字級（D9）；第 08-23 章商路（中距離以上、流動的金色虛線）；第 08-56 章河流切圓次數；第 08-65 章河流源頭寬度 0.22、上游 40 格到最寬、河口張開 1.7 倍、蜿蜒 0.2 格（波長 1.6 格） |
 | `src/WorldSimulation.Core/World/Demo/DemoProvinceMap.cs` | 4 | 第 08-21 章省份往外長的代價與最遠距離（D9） |
 | `godot/Scripts/ObserverRoot.SimThread.cs` | 1 | 第 08-18c 章背景推進一批最多 250 毫秒（D08-18） |
 | `godot/Scripts/DemoHexMap.Tooltip.cs` | 1 | 第 08-18b 章第 5 節滑鼠提示底框素材的範圍（D08-18） |

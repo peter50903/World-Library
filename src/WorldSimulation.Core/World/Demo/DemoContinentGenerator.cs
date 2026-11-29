@@ -298,12 +298,19 @@ public static class DemoContinentGenerator
                 var candidate = hills[(int)(Draw(4_000_000UL + (ulong)k * 16 + attempt) % (ulong)hills.Length)];
                 if (!sources.All(s => DemoWorldSites.HexDistance(cells[s], cells[candidate]) >= TempRiverSourceSpacing))
                     continue;
-                var path = Walk(candidate);
-                if (path.Count < TempMinRiverLength)
+                var (path, outlet) = Walk(candidate);
+                // 第 08-65 章：卡在內陸、流不到海、湖或別的河的也不留（同太短的河），每條河都接得起來。
+                if (path.Count < TempMinRiverLength || outlet < 0)
                     continue;
                 sources.Add(candidate);
-                foreach (var i in path)
-                    cells[i] = cells[i] with { Terrain = DemoTerrain.Water, MainWaterway = true };
+                for (var j = 0; j < path.Count; j++)
+                {
+                    var next = j + 1 < path.Count ? path[j + 1] : outlet;
+                    cells[path[j]] = cells[path[j]] with
+                    {
+                        Terrain = DemoTerrain.Water, MainWaterway = true, Downstream = new DemoCellRef(cells[next].Column, cells[next].Row)
+                    };
+                }
                 for (var p = TempFordSpacing / 2; p < path.Count; p += TempFordSpacing)
                 {
                     var ford = path.Skip(p).Take(TempFordSpacing).FirstOrDefault(i => IsCrossing(i), -1);
@@ -371,7 +378,8 @@ public static class DemoContinentGenerator
         return cells;
 
         // 從源頭每步往最低的上下左右陸地走，到海（河口）或匯入別的河為止；源頭本身留著是丘陵。
-        List<int> Walk(int source)
+        // 第 08-65 章：一併回傳最後流入的那一格（海、湖或別的河；卡在內陸＝-1）。
+        (List<int> Path, int Outlet) Walk(int source)
         {
             var path = new List<int>();
             var visited = new HashSet<int> { source };
@@ -379,17 +387,23 @@ public static class DemoContinentGenerator
             for (var step = 0; step < count; step++)
             {
                 var around = Orthogonal(at);
-                if (path.Count > 0 && around.Any(n => n >= 0 && (cells[n].Sea || (cells[n].MainWaterway && !path.Contains(n)))))
-                    break;
+                if (path.Count > 0)
+                {
+                    var exit = around.Where(n => n >= 0 && cells[n].Sea).DefaultIfEmpty(-1).First();
+                    if (exit < 0)
+                        exit = around.Where(n => n >= 0 && cells[n].MainWaterway && !path.Contains(n)).DefaultIfEmpty(-1).First();
+                    if (exit >= 0)
+                        return (path, exit);
+                }
                 var next = around.Where(n => n >= 0 && !visited.Contains(n) && !cells[n].Sea && !cells[n].MainWaterway)
                     .OrderBy(n => height[n]).ThenBy(n => n).DefaultIfEmpty(-1).First();
                 if (next < 0)
-                    break;
+                    return (path, -1);
                 visited.Add(next);
                 path.Add(next);
                 at = next;
             }
-            return path;
+            return (path, -1);
         }
 
         // 渡口：不臨海，兩岸（東西兩側或南北兩側）都有陸地——涉水過河才有意義。

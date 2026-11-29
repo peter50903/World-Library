@@ -22,6 +22,8 @@ public enum DemoTerrain
 /// （連續佔格的水域序列，禁止住宅與聚落）。跨格通行另見 <see cref="DemoRouteNetwork"/>。
 /// 第 06-1 章：水域分成<b>海洋</b>（<see cref="Sea"/>，只有深水）與<b>河流</b>（主水道，可有深淺）；
 /// <see cref="Shallow"/>＝河流淺灘（渡口，可涉水過河）。
+/// 第 08-65 章：<see cref="Downstream"/>＝河往下游流到哪一格（上下左右相鄰；最後一格指向它流入的海、湖或另一條河；不是河＝null）。
+/// 生成時一格一格走出來的順序存下來，畫河的時候照這個順序，不再從「哪些格是河」去猜誰接誰。
 /// </summary>
 public sealed record DemoHexCell(
     int Column,
@@ -32,7 +34,8 @@ public sealed record DemoHexCell(
     bool MainWaterway = false,
     bool Sea = false,
     bool Shallow = false,
-    bool Ore = false)
+    bool Ore = false,
+    DemoCellRef? Downstream = null)
 {
     /// <summary>第 06-1 章：畫面水平位置（第 08-18a 章方格：就是欄），判斷河的兩岸用。</summary>
     public double ScreenX => Column;
@@ -335,6 +338,7 @@ public sealed class DemoHexWorld
         {
             var column = k * band + (int)(rng.NextUInt64(RngStreams.Geography) % (ulong)band);
             var waterway = new List<(int Column, int Row)>();
+            (int Column, int Row)? outlet = null; // 第 08-65 章：河停下來時流入的那一格（海或另一條河）
             var stopped = cells[column].MainWaterway;
             if (!stopped)
                 waterway.Add((column, 0));
@@ -351,18 +355,26 @@ public sealed class DemoHexWorld
                 if (column != previous)
                 {
                     // 斜走：先在上一列橫走一格（四方向相連）。
-                    if (Ends(column, row - 1)) { stopped = true; continue; }
+                    if (Ends(column, row - 1)) { stopped = true; outlet = (column, row - 1); continue; }
                     waterway.Add((column, row - 1));
                 }
                 if (Ends(column, row))
                 {
                     stopped = true;
+                    outlet = (column, row);
                     continue;
                 }
                 waterway.Add((column, row));
             }
-            foreach (var (c, r) in waterway)
-                cells[r * Columns + c] = cells[r * Columns + c] with { Terrain = DemoTerrain.Water, MainWaterway = true };
+            for (var j = 0; j < waterway.Count; j++)
+            {
+                var (c, r) = waterway[j];
+                var next = j + 1 < waterway.Count ? waterway[j + 1] : outlet;
+                cells[r * Columns + c] = cells[r * Columns + c] with
+                {
+                    Terrain = DemoTerrain.Water, MainWaterway = true, Downstream = next is { } n ? new DemoCellRef(n.Column, n.Row) : null
+                };
+            }
 
             var byAxial = cells.ToDictionary(c => (c.AxialQ, c.AxialR));
             var fords = FordsFor(Rows);

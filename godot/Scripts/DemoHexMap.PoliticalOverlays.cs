@@ -55,14 +55,26 @@ public partial class DemoHexMap
     // ── 河流 ──────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// 第 08-56 章（試玩回饋 2026-11-26 第二次之 2：近看時河流醜到不行——原本是格中心之間的直線段，一折一折、粗細都一樣）：
-    /// 河流改成一條條平滑的曲線——相連的河格串成河段，角切圓（Chaikin 三次），再沿河道加一點蜿蜒；
-    /// 越靠近出海口越寬（沿河道離河口幾格）。每點記寬度比例。換世界才重算。
+    /// 第 08-56 章：河流是平滑的曲線。第 08-65 章（使用者 2026-11-29：河流還是很醜，粗細一樣、像水管、接縫看得到、河口切一截；
+    /// 同意提案，動手前再看 CK3 與文明帝國的做法）：照世界資料裡每條河往下游的順序（<see cref="DemoHexCell.Downstream"/>）串成河，
+    /// 不再從「哪些格是河」去猜誰接誰——
+    /// <list type="bullet">
+    /// <item>每條主流從源頭一路串到海（匯流處水量大的那條是主流），支流接到主流的河道上；</item>
+    /// <item>寬度依水量（上游有幾格河，含支流）：源頭細、越往下游越寬，河口張開融進海；</item>
+    /// <item>畫成一整條三角形帶（不是一段段折線），沒有外框與中間亮線；兩岸一條濕土色帶，水色跟海同一組；</item>
+    /// <item>沿河道依走過的長度加蜿蜒（兩端不動，不跑出河格）；遠看（紙地圖）是細的藍墨線。</item>
+    /// </list>
+    /// CK3：河流資料標明源頭、匯流與每段寬度，引擎沿河生成河道；文明帝國 6：河沿著格邊、流進海或湖才結束。換世界才重算。
     /// </summary>
-    private List<(Vector2[] Points, float[] Widths)>? _rivers;
+    private List<RiverLine>? _rivers;
 
-    /// <summary>【TEMP】河流：最窄與最寬的比例、幾格之後就是最窄、蜿蜒幅度（格）、切圓次數。</summary>
-    private const float TempRiverNarrow = 0.45f, TempRiverFullSteps = 24f, TempRiverMeander = 0.16f;
+    /// <summary>一條畫好的河：中心線（格座標）、每點的寬度比例（0～1.6）、最後一點是不是河口（流進海或湖）。</summary>
+    private sealed record RiverLine(Vector2[] Points, float[] Widths, bool Mouth);
+
+    /// <summary>
+    /// 【TEMP】第 08-65 章河流：最細（源頭）的寬度比例、上游幾格河時到最寬、河口張開倍率、蜿蜒幅度（格）、蜿蜒的波長（格）、切圓次數。
+    /// </summary>
+    private const float TempRiverNarrow = 0.22f, TempRiverFullFlow = 40f, TempRiverMouth = 1.7f, TempRiverMeander = 0.2f, TempRiverWave = 1.6f;
     private const int TempRiverSmooth = 3;
 
     private static float RiverNoise(float x, int seed)
@@ -79,169 +91,77 @@ public partial class DemoHexMap
         if (_rivers is not null || World is null)
             return;
         var world = World;
-        _rivers = new List<(Vector2[], float[])>();
-        bool River(int x, int y) => world.Contains(x, y) && DemoProvinceMap.IsRiver(world.GetCell(x, y));
-        bool Sea(int x, int y) => world.Contains(x, y) && world.GetCell(x, y) is { Terrain: DemoTerrain.Water } w && !DemoProvinceMap.IsRiver(w);
+        _rivers = new List<RiverLine>();
         Vector2 At(Vector2I c) => Unwarp(new Vector2(c.X + 0.5f, c.Y + 0.5f));
-        // 河格之間的相連（右、下直接相連；斜角只在兩邊都不是河時才連，同原本）。
-        var links = new Dictionary<Vector2I, List<Vector2I>>();
-        void Link(Vector2I a, Vector2I b)
-        {
-            (links.TryGetValue(a, out var la) ? la : links[a] = new List<Vector2I>()).Add(b);
-            (links.TryGetValue(b, out var lb) ? lb : links[b] = new List<Vector2I>()).Add(a);
-        }
+        var down = new Dictionary<Vector2I, Vector2I>();
         foreach (var cell in world.Cells.Where(DemoProvinceMap.IsRiver))
-        {
-            var (c, r) = (cell.Column, cell.Row);
-            var here = new Vector2I(c, r);
-            if (!links.ContainsKey(here))
-                links[here] = new List<Vector2I>();
-            if (River(c + 1, r))
-                Link(here, new Vector2I(c + 1, r));
-            if (River(c, r + 1))
-                Link(here, new Vector2I(c, r + 1));
-            if (River(c + 1, r + 1) && !River(c + 1, r) && !River(c, r + 1))
-                Link(here, new Vector2I(c + 1, r + 1));
-            if (River(c - 1, r + 1) && !River(c - 1, r) && !River(c, r + 1))
-                Link(here, new Vector2I(c - 1, r + 1));
-        }
-        if (links.Count == 0)
+            if (cell.Downstream is { } next)
+                down[new Vector2I(cell.Column, cell.Row)] = new Vector2I(next.Column, next.Row);
+        if (down.Count == 0)
             return;
-        // 河口：靠海的河格往海那邊伸出去；沿河道算離河口幾格（越近越寬）。
-        var mouths = new Dictionary<Vector2I, Vector2>();
-        foreach (var cell in links.Keys)
-            foreach (var d in new[] { new Vector2I(1, 0), new Vector2I(-1, 0), new Vector2I(0, 1), new Vector2I(0, -1) })
-                if (Sea(cell.X + d.X, cell.Y + d.Y) && !mouths.ContainsKey(cell))
-                    mouths[cell] = At(cell) + new Vector2(d.X, d.Y) * 0.7f;
-        var steps = new Dictionary<Vector2I, int>();
-        var queue = new Queue<Vector2I>();
-        foreach (var m in mouths.Keys)
+        var inflow = new Dictionary<Vector2I, List<Vector2I>>();
+        foreach (var (from, to) in down)
+            if (down.ContainsKey(to))
+                (inflow.TryGetValue(to, out var list) ? list : inflow[to] = new List<Vector2I>()).Add(from);
+        // 水量＝上游有幾格河（含自己與支流）。
+        var flow = new Dictionary<Vector2I, int>();
+        int Flow(Vector2I cell)
         {
-            steps[m] = 0;
-            queue.Enqueue(m);
+            if (flow.TryGetValue(cell, out var known))
+                return known;
+            flow[cell] = 1; // 防繞圈（資料保證沒有，測試檢查）
+            var total = 1 + (inflow.TryGetValue(cell, out var ups) ? ups.Sum(Flow) : 0);
+            flow[cell] = total;
+            return total;
         }
-        while (queue.Count > 0)
+        foreach (var cell in down.Keys)
+            Flow(cell);
+        // 匯流處水量最大的上游是主流，主流一路串下去；其他上游在這裡結束（接到主流上）。
+        Vector2I? MainParent(Vector2I cell) => inflow.TryGetValue(cell, out var ups) && ups.Count > 0
+            ? ups.OrderByDescending(u => flow[u]).ThenBy(u => u.Y).ThenBy(u => u.X).First() : null;
+        float WidthOf(int f) => Mathf.Lerp(TempRiverNarrow, 1f, Mathf.Clamp(MathF.Sqrt(f / TempRiverFullFlow), 0f, 1f));
+        var chains = new List<(List<Vector2> Points, List<float> Widths, bool Mouth, Vector2I? JoinCell)>();
+        var chainOf = new Dictionary<Vector2I, int>();
+        foreach (var source in down.Keys.Where(c => !inflow.ContainsKey(c)).OrderBy(c => c.Y).ThenBy(c => c.X))
         {
-            var at = queue.Dequeue();
-            foreach (var next in links[at].Where(n => !steps.ContainsKey(n)))
+            var points = new List<Vector2>();
+            var widths = new List<float>();
+            var cell = source;
+            var mouth = false;
+            Vector2I? join = null;
+            for (var guard = 0; guard < down.Count + 1; guard++)
             {
-                steps[next] = steps[at] + 1;
-                queue.Enqueue(next);
+                chainOf[cell] = chains.Count;
+                points.Add(At(cell));
+                widths.Add(WidthOf(flow[cell]));
+                var next = down[cell];
+                if (!down.ContainsKey(next))
+                {
+                    // 河口：伸進海（湖）那一格一半，張開。
+                    points.Add(At(cell).Lerp(At(next), 0.62f));
+                    widths.Add(WidthOf(flow[cell]) * TempRiverMouth);
+                    mouth = true;
+                    break;
+                }
+                if (MainParent(next) != cell)
+                {
+                    join = next; // 支流：接到主流（畫好主流之後對齊到主流的河道上）
+                    points.Add(At(next));
+                    widths.Add(WidthOf(flow[cell]));
+                    break;
+                }
+                cell = next;
             }
+            chains.Add((points, widths, mouth, join));
         }
-        // 第 08-56 章：河格連成一大片時（沼澤、河網）會畫出一格一格的方圈——只留一棵樹（從河口往上游走到的最短路），
-        // 再剪掉從分岔點長出來不到 3 格的短枝，留下主河道。
-        var tree = new Dictionary<Vector2I, List<Vector2I>>();
-        foreach (var cell in links.Keys)
-            tree[cell] = new List<Vector2I>();
-        var seen = new HashSet<Vector2I>();
-        foreach (var root in mouths.Keys.OrderBy(k => k.Y).ThenBy(k => k.X).Concat(links.Keys.OrderBy(k => k.Y).ThenBy(k => k.X)))
+        var lines = new RiverLine?[chains.Count];
+        for (var k = 0; k < chains.Count; k++)
         {
-            if (!seen.Add(root))
-                continue;
-            var walk = new Queue<Vector2I>();
-            walk.Enqueue(root);
-            while (walk.Count > 0)
-            {
-                var at = walk.Dequeue();
-                foreach (var next in links[at].OrderBy(n => Math.Abs(n.X - at.X) + Math.Abs(n.Y - at.Y)).ThenBy(n => n.Y).ThenBy(n => n.X))
-                    if (seen.Add(next))
-                    {
-                        tree[at].Add(next);
-                        tree[next].Add(at);
-                        walk.Enqueue(next);
-                    }
-            }
-        }
-        for (var pass = 0; pass < 2; pass++)
-            foreach (var leaf in tree.Keys.Where(k => tree[k].Count == 1 && !mouths.ContainsKey(k)).ToList())
-            {
-                var spur = new List<Vector2I> { leaf };
-                var (prev, cur) = (leaf, tree[leaf][0]);
-                while (tree[cur].Count == 2 && spur.Count < 3)
-                {
-                    spur.Add(cur);
-                    var next = tree[cur][0] == prev ? tree[cur][1] : tree[cur][0];
-                    (prev, cur) = (cur, next);
-                }
-                if (tree[cur].Count >= 3 && spur.Count < 3)
-                    foreach (var dead in spur)
-                    {
-                        foreach (var n in tree[dead])
-                            tree[n].Remove(dead);
-                        tree[dead].Clear();
-                    }
-            }
-        links = tree.Where(kv => kv.Value.Count > 0 || mouths.ContainsKey(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value);
-        float WidthOf(Vector2I cell) => Mathf.Lerp(1f, TempRiverNarrow, Mathf.Clamp(steps.GetValueOrDefault(cell, (int)TempRiverFullSteps) / TempRiverFullSteps, 0f, 1f));
-        // 串成河段：從分岔點、端點出發走到下一個分岔點或端點；剩下的是環。
-        var used = new HashSet<(Vector2I, Vector2I)>();
-        bool Take(Vector2I a, Vector2I b) => used.Add((a, b)) && used.Add((b, a));
-        var chains = new List<List<Vector2I>>();
-        foreach (var start in links.Keys.Where(k => links[k].Count != 2).OrderBy(k => k.Y).ThenBy(k => k.X))
-            foreach (var first in links[start])
-            {
-                if (!Take(start, first))
-                    continue;
-                var chain = new List<Vector2I> { start, first };
-                var prev = start;
-                var cur = first;
-                while (links[cur].Count == 2)
-                {
-                    var next = links[cur][0] == prev ? links[cur][1] : links[cur][0];
-                    if (!Take(cur, next))
-                        break;
-                    chain.Add(next);
-                    (prev, cur) = (cur, next);
-                }
-                chains.Add(chain);
-            }
-        foreach (var start in links.Keys.OrderBy(k => k.Y).ThenBy(k => k.X))
-            foreach (var first in links[start])
-            {
-                if (!Take(start, first))
-                    continue;
-                var chain = new List<Vector2I> { start, first };
-                var (prev, cur) = (start, first);
-                while (true)
-                {
-                    Vector2I? next = null;
-                    foreach (var n in links[cur])
-                        if (n != prev && !used.Contains((cur, n)))
-                        {
-                            next = n;
-                            break;
-                        }
-                    if (next is not { } step || !Take(cur, step))
-                        break;
-                    chain.Add(step);
-                    (prev, cur) = (cur, step);
-                }
-                chains.Add(chain);
-            }
-        // 單獨一格的河（沒有相連）：只畫河口那一小段。
-        foreach (var lone in links.Keys.Where(k => links[k].Count == 0 && mouths.ContainsKey(k)))
-            chains.Add(new List<Vector2I> { lone });
-        var seed = 0;
-        foreach (var chain in chains)
-        {
-            seed++;
-            var points = chain.Select(At).ToList();
-            var widths = chain.Select(WidthOf).ToList();
-            if (mouths.TryGetValue(chain[^1], out var tail))
-            {
-                points.Add(tail);
-                widths.Add(widths[^1] * 1.15f);
-            }
-            if (mouths.TryGetValue(chain[0], out var head))
-            {
-                points.Insert(0, head);
-                widths.Insert(0, widths[0] * 1.15f);
-            }
+            var (points, widths, mouth, join) = chains[k];
             if (points.Count < 2)
                 continue;
             // 角切圓（端點不動）。
-            for (var k = 0; k < TempRiverSmooth; k++)
+            for (var n = 0; n < TempRiverSmooth; n++)
             {
                 var p2 = new List<Vector2> { points[0] };
                 var w2 = new List<float> { widths[0] };
@@ -256,7 +176,7 @@ public partial class DemoHexMap
                 w2.Add(widths[^1]);
                 (points, widths) = (p2, w2);
             }
-            // 蜿蜒：沿河道走過的長度取雜訊，往法線方向偏一點（兩端不動）。
+            // 蜿蜒：沿河道走過的長度取雜訊，往法線方向偏（兩端不動，最多 TempRiverMeander 格，不跑出河格）。
             var walked = 0f;
             var bent = new Vector2[points.Count];
             for (var i = 0; i < points.Count; i++)
@@ -265,59 +185,115 @@ public partial class DemoHexMap
                     walked += points[i].DistanceTo(points[i - 1]);
                 var dir = (points[Math.Min(i + 1, points.Count - 1)] - points[Math.Max(i - 1, 0)]).Normalized();
                 var normal = new Vector2(-dir.Y, dir.X);
-                var fade = Mathf.Min(1f, Mathf.Min(i, points.Count - 1 - i) / 6f);
-                bent[i] = points[i] + normal * RiverNoise(walked * 1.3f, seed) * 2f * TempRiverMeander * fade;
+                var fade = Mathf.Min(1f, Mathf.Min(i, points.Count - 1 - i) / 8f);
+                bent[i] = points[i] + normal * RiverNoise(walked / TempRiverWave, k + 1) * 2f * TempRiverMeander * fade;
             }
-            _rivers.Add((bent, widths.ToArray()));
+            lines[k] = new RiverLine(bent, widths.ToArray(), mouth);
         }
+        // 支流的最後一點對齊到主流河道上最近的一點（主流蜿蜒過，原本的格中心可能偏在岸上）。
+        for (var k = 0; k < chains.Count; k++)
+        {
+            if (lines[k] is not { } line || chains[k].JoinCell is not { } target || !chainOf.TryGetValue(target, out var main) || lines[main] is not { } stem)
+                continue;
+            var end = line.Points[^1];
+            var best = stem.Points.OrderBy(p => p.DistanceSquaredTo(end)).First();
+            line.Points[^1] = best;
+        }
+        _rivers.AddRange(lines.OfType<RiverLine>());
     }
 
     /// <summary>
-    /// 第 08-56 章：河流三層——深色河岸、藍色河水、拉近時河心一道亮光；寬度照河段每點的比例分段畫（同寬的一段用一條折線）。
+    /// 第 08-65 章：河流畫成一整條三角形帶（每點左右各幾個頂點、頂點帶顏色，接縫看不出來）：先畫全部的濕土河岸、再畫全部的河水
+    /// （支流的岸不會蓋到主流的水）。河水中央深、兩側淺，邊緣一像素淡出；遠看（紙地圖）是細的藍墨線、沒有河岸。
     /// </summary>
     private void DrawRivers(Vector2 origin, float cellPx)
     {
         EnsureRivers();
         if (_rivers is null || _rivers.Count == 0)
             return;
-        var full = Mathf.Clamp(cellPx * 0.16f, 1.6f, 15f);
-        // 第 08-59 章：先換成跟寫實地形同一組的水色與濕土河岸（河道本身第 3 步重做）。
-        var bank = new Color(0.22f, 0.25f, 0.16f, 0.70f);
-        var water = new Color(0.22f, 0.47f, 0.52f, 1f);
-        var shine = new Color(0.46f, 0.66f, 0.66f, 0.45f);
-        var close = Mathf.Clamp((cellPx - TempMidCellPx) / (TempCloseCellPx - TempMidCellPx), 0f, 1f);
+        var paper = 1f - Mathf.SmoothStep(22f, 34f, cellPx);
+        var full = Mathf.Clamp(cellPx * 0.2f, 1.4f, 40f) * Mathf.Lerp(1f, 0.55f, paper);
         var view = new Rect2(Vector2.Zero, Size).Grow(cellPx * 2f);
-        foreach (var (points, widths) in _rivers)
+        var bankColor = new Color(0.19f, 0.21f, 0.12f);
+        var edgeColor = new Color(0.25f, 0.50f, 0.52f).Lerp(new Color(0.36f, 0.50f, 0.58f), paper);
+        var deepColor = new Color(0.15f, 0.36f, 0.43f).Lerp(new Color(0.30f, 0.44f, 0.54f), paper);
+        var bankPoints = new List<Vector2>();
+        var bankColors = new List<Color>();
+        var bankIndex = new List<int>();
+        var waterPoints = new List<Vector2>();
+        var waterColors = new List<Color>();
+        var waterIndex = new List<int>();
+        // 一條帶：每個中心點在法線上幾個位置（offsets，像素）各一個頂點，相鄰兩點之間兩兩連成三角形。
+        void Strip(List<Vector2> pts, List<Color> cols, List<int> idx, Vector2[] screen, Vector2[] normals, Func<int, (float Offset, Color Color)[]> section)
         {
-            var screen = new Vector2[points.Length];
-            var any = false;
-            for (var i = 0; i < points.Length; i++)
+            var baseIndex = pts.Count;
+            var width = 0;
+            for (var i = 0; i < screen.Length; i++)
             {
-                screen[i] = origin + points[i] * cellPx;
+                var ring = section(i);
+                width = ring.Length;
+                foreach (var (offset, color) in ring)
+                {
+                    pts.Add(screen[i] + normals[i] * offset);
+                    cols.Add(color);
+                }
+            }
+            for (var i = 0; i + 1 < screen.Length; i++)
+                for (var j = 0; j + 1 < width; j++)
+                {
+                    var a = baseIndex + i * width + j;
+                    var b = a + width;
+                    idx.AddRange(new[] { a, b, a + 1, a + 1, b, b + 1 });
+                }
+        }
+        foreach (var line in _rivers)
+        {
+            var n = line.Points.Length;
+            var screen = new Vector2[n];
+            var any = false;
+            for (var i = 0; i < n; i++)
+            {
+                screen[i] = origin + line.Points[i] * cellPx;
                 any |= view.HasPoint(screen[i]);
             }
             if (!any)
                 continue;
-            // 依寬度分段（量化成 6 階），每段一條折線；相鄰兩段共用一點，接縫看不出來。
-            var startAt = 0;
-            for (var i = 1; i <= screen.Length; i++)
+            var normals = new Vector2[n];
+            for (var i = 0; i < n; i++)
             {
-                var band = (int)MathF.Round(widths[startAt] * 6f);
-                if (i < screen.Length && (int)MathF.Round(widths[i] * 6f) == band && i - startAt < 64)
-                    continue;
-                var end = Math.Min(i, screen.Length - 1);
-                if (end > startAt)
-                {
-                    var run = screen[startAt..(end + 1)];
-                    var w = full * band / 6f;
-                    DrawPolyline(run, bank, w + Mathf.Max(1.2f, w * 0.45f), true);
-                    DrawPolyline(run, water, w, true);
-                    if (close > 0.01f && w > 3f)
-                        DrawPolyline(run, new Color(shine, shine.A * close), Mathf.Max(1f, w * 0.28f), true);
-                }
-                startAt = end;
+                var dir = (screen[Math.Min(i + 1, n - 1)] - screen[Math.Max(i - 1, 0)]).Normalized();
+                normals[i] = new Vector2(-dir.Y, dir.X);
             }
+            float Half(int i) => Math.Max(0.6f, full * line.Widths[i] * 0.5f);
+            // 河口最後兩點淡出，融進海。
+            float Fade(int i) => line.Mouth && i >= n - 2 ? (i == n - 1 ? 0.15f : 0.75f) : 1f;
+            if (paper < 0.99f)
+            {
+                var bankAlpha = 0.55f * (1f - paper);
+                Strip(bankPoints, bankColors, bankIndex, screen, normals, i =>
+                {
+                    var h = Half(i);
+                    var bank = h * 0.9f + Mathf.Clamp(cellPx * 0.05f, 1f, 7f);
+                    var c = new Color(bankColor, bankAlpha * Fade(i));
+                    var clear = new Color(bankColor, 0f);
+                    return new[] { (-h - bank, clear), (-h * 0.7f, c), (h * 0.7f, c), (h + bank, clear) };
+                });
+            }
+            Strip(waterPoints, waterColors, waterIndex, screen, normals, i =>
+            {
+                var h = Half(i);
+                var a = Fade(i);
+                var edge = new Color(edgeColor, a);
+                var deep = new Color(deepColor, a);
+                var soft = new Color(edgeColor, 0f);
+                return new[] { (-h - 1f, soft), (-h, edge), (0f, deep), (h, edge), (h + 1f, soft) };
+            });
         }
+        var item = GetCanvasItem();
+        if (bankIndex.Count > 0)
+            RenderingServer.CanvasItemAddTriangleArray(item, bankIndex.ToArray(), bankPoints.ToArray(), bankColors.ToArray());
+        if (waterIndex.Count > 0)
+            RenderingServer.CanvasItemAddTriangleArray(item, waterIndex.ToArray(), waterPoints.ToArray(), waterColors.ToArray());
     }
 
     // ── 勢力名（文化、信仰模式是文化名、信仰名） ───────────────────────────────
