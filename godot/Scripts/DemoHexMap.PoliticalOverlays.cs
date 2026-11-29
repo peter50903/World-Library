@@ -587,12 +587,12 @@ public partial class DemoHexMap
             // 第 08-77 章：不是王國的勢力之首頭上插一面小旗（王冠只給王國，CK3 的頭銜等級一眼分得出）。
             var h = r * 1.15f;
             var gold = new Color(0.95f, 0.78f, 0.30f);
-            var ink = new Color(0.35f, 0.22f, 0.06f);
-            DrawLine(top + new Vector2(-r * 0.2f, 0f), top + new Vector2(-r * 0.2f, -h), ink, 2.2f);
+            var edge = new Color(0.35f, 0.22f, 0.06f);
+            DrawLine(top + new Vector2(-r * 0.2f, 0f), top + new Vector2(-r * 0.2f, -h), edge, 2.2f);
             DrawLine(top + new Vector2(-r * 0.2f, 0f), top + new Vector2(-r * 0.2f, -h), gold, 1.2f);
             var flag = new[] { top + new Vector2(-r * 0.2f, -h), top + new Vector2(r * 0.75f, -h * 0.78f), top + new Vector2(-r * 0.2f, -h * 0.52f) };
             DrawColoredPolygon(flag, gold);
-            DrawPolyline(new[] { flag[0], flag[1], flag[2], flag[0] }, ink, 1f);
+            DrawPolyline(new[] { flag[0], flag[1], flag[2], flag[0] }, edge, 1f);
             return;
         }
         // 王冠。
