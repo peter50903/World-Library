@@ -618,25 +618,34 @@ public partial class DemoHexMap
     /// 地盤本身由著色器塗成暗紅斜紋。
     /// </summary>
     /// <summary>
-    /// 第 08-23 章【TEMP，畫面】商路：中距離以上（每格 30 像素以上），從賣糧的村莊畫一條流動的金色虛線到它的市集，
-    /// 市集那一端畫一個小圓點（周圍多個村莊供應一個小鎮，一眼看得出誰養活誰）。
+    /// 第 08-23 章：商路——賣糧的村莊到市集。第 08-63 章（使用者 2026-11-29：連在一起的線看不出是什麼，像在開戰）：平常不畫
+    /// （CK3 地圖上沒有商路線）；滑鼠移到聚落、或選到聚落時，才畫出它買賣糧的路線：淺褐細點線，上面一個商隊徽章
+    /// （交易圖示）從賣糧的村莊走向市集（文明帝國的商隊是地圖上看得到的單位）；滑鼠移到線上說明誰賣糧給誰。
     /// </summary>
     private void DrawTradeLinks(Vector2 origin, float cellPx)
     {
-        if (TradeLinks.Count == 0 || cellPx < TempMidCellPx || _mode is not (Mode.Realm or Mode.Terrain))
+        _tradeHits.Clear();
+        if (TradeLinks.Count == 0 || cellPx < TempMidCellPx || _mode is not (Mode.Realm or Mode.Terrain) || Sites is null)
             return;
-        var view = new Rect2(Vector2.Zero, Size).Grow(40f);
-        var width = Mathf.Clamp(cellPx * 0.05f, 1.5f, 3.5f);
-        var dash = Mathf.Clamp(cellPx * 0.18f, 5f, 14f);
-        var flow = (Time.GetTicksMsec() / 900f) % 1f; // 虛線慢慢往市集流
-        var color = new Color(0.98f, 0.82f, 0.38f, 0.8f);
-        var shadow = new Color(0.12f, 0.08f, 0.02f, 0.55f);
-        foreach (var (from, to) in TradeLinks)
+        var focus = new HashSet<DemoCellRef>();
+        if (_hoverPlate is { } hovered && SiteOf(hovered) is { } site)
+            focus.Add(new DemoCellRef(site.Column, site.Row));
+        if (Highlight is { } marked)
+            focus.Add(new DemoCellRef(marked.Column, marked.Row));
+        var links = TradeLinks.Where(l => focus.Contains(l.From) || focus.Contains(l.To)).ToList();
+        if (links.Count == 0)
+            return;
+        var dot = Mathf.Clamp(cellPx * 0.03f, 1.2f, 2.4f);
+        var gap = Mathf.Clamp(cellPx * 0.12f, 6f, 12f);
+        var ink = new Color(0.88f, 0.77f, 0.55f, 0.95f);
+        var shadow = new Color(0.10f, 0.07f, 0.03f, 0.55f);
+        var badge = Mathf.Clamp(cellPx * 0.16f, 9f, 15f);
+        var icon = PixelParts.Texture("b12_ic_cat_trade");
+        var now = Time.GetTicksMsec();
+        foreach (var (from, to) in links)
         {
             var a = PoliticalCenter(origin, cellPx, from.Column, from.Row);
             var b = PoliticalCenter(origin, cellPx, to.Column, to.Row);
-            if (!view.HasPoint(a) && !view.HasPoint(b))
-                continue;
             var length = a.DistanceTo(b);
             if (length < 1f)
                 continue;
@@ -644,18 +653,49 @@ public partial class DemoHexMap
             // 兩端各留一點空（不壓到聚落徽章）。
             var start = a + dir * Mathf.Min(length * 0.25f, cellPx * 0.3f);
             var end = b - dir * Mathf.Min(length * 0.25f, cellPx * 0.35f);
-            var shift = dir * (flow * dash * 2f);
-            DrawLine(start + new Vector2(0f, 1.5f), end + new Vector2(0f, 1.5f), shadow, width + 1f, true);
-            for (var t = start + shift; (t - start).Dot(dir) < (end - start).Dot(dir); t += dir * dash * 2f)
+            var span = start.DistanceTo(end);
+            for (var t = 0f; t <= span; t += gap)
             {
-                var segmentEnd = t + dir * dash;
-                if ((segmentEnd - start).Dot(dir) > (end - start).Dot(dir))
-                    segmentEnd = end;
-                DrawLine(t, segmentEnd, color, width, true);
+                var p = start + dir * t;
+                DrawCircle(p + new Vector2(0.8f, 1.2f), dot + 0.6f, shadow);
+                DrawCircle(p, dot, ink);
             }
-            DrawCircle(end, width * 1.6f, color);
+            // 商隊：每條路錯開起點，TempCaravanMs 走完一趟（從村莊走向市集）。
+            var phase = (ulong)Math.Abs(from.Column * 7919 + from.Row * 104729) % TempCaravanMs;
+            var at = start.Lerp(end, (now + phase) % TempCaravanMs / (float)TempCaravanMs);
+            DrawCircle(at + new Vector2(0f, 1.5f), badge + 1.5f, new Color(0f, 0f, 0f, 0.35f));
+            DrawCircle(at, badge + 1.2f, TempPlateGold);
+            DrawCircle(at, badge, TempPlateFill);
+            if (icon is not null)
+                DrawTextureRect(icon, new Rect2(at - Vector2.One * badge * 0.72f, Vector2.One * badge * 1.44f), false);
+            _tradeHits.Add((start, end, from, to));
         }
         _animatedOnScreen = true;
+    }
+
+    /// <summary>【TEMP】第 08-63 章：商隊徽章走完一趟幾毫秒。</summary>
+    private const ulong TempCaravanMs = 4200;
+
+    /// <summary>第 08-63 章：這一次重畫時畫出來的商路（滑鼠提示用）。</summary>
+    private readonly List<(Vector2 A, Vector2 B, DemoCellRef From, DemoCellRef To)> _tradeHits = new();
+
+    /// <summary>第 08-63 章：滑鼠在商路線上時的說明（沒有＝null）。</summary>
+    private string? TradeTip(Vector2 position)
+    {
+        foreach (var (a, b, from, to) in _tradeHits)
+        {
+            var ab = b - a;
+            var k = Mathf.Clamp((position - a).Dot(ab) / Math.Max(ab.LengthSquared(), 1f), 0f, 1f);
+            if (position.DistanceTo(a + ab * k) > 7f)
+                continue;
+            var seller = Sites?.SettlementAt(from.Column, from.Row)?.Name ?? "村莊";
+            var buyer = Sites?.SettlementAt(to.Column, to.Row)?.Name ?? "市集";
+            _tipRows.Clear();
+            _tipTitle = "糧食貿易";
+            _tipRows.Add((IcFood, $"{seller}把多的糧賣給{buyer}"));
+            return $"糧食貿易：{seller}把多的糧賣給{buyer}";
+        }
+        return null;
     }
 
     /// <summary>
