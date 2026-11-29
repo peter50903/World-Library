@@ -43,6 +43,9 @@ uniform sampler2D tex_water : source_color, filter_linear_mipmap, repeat_enable;
 uniform float tex_ready = 0.0;
 // 第 08-66 章：紙地圖的素材（羊皮紙、墨線圖案）到了才切紙地圖；有寫實材質、還沒有紙地圖素材時，遠看也是寫實地形（文明帝國的做法）。
 uniform float paper_ready = 0.0;
+// 第 08-83 章：河流距離場（R＝到河道中心的距離÷0.75 格、G＝半寬÷0.4 格；G＝0 是沒有河）。
+uniform sampler2D river_field : filter_linear, repeat_disable;
+uniform float river_ready = 0.0;
 
 varying vec2 map_pos;
 
@@ -374,6 +377,28 @@ void fragment() {
 	pcol = mix(pcol, pcol * vec3(0.86, 0.93, 0.80), tmask * ptree.y);
 	pcol = mix(pcol, vec3(0.24, 0.27, 0.17), tmask * ptree.x * 0.75);
 	col = mix(col, pcol, paper);
+
+	// 第 08-83 章：河流畫進地面——源頭細、下游寬，水色與水面細紋和海同一組，兩岸一圈濕土色；海上不畫（河口融進海）。
+	// 再細也至少一像素多寬，遠看也看得到。
+	if (river_ready > 0.5) {
+		vec4 rv = texture(river_field, cell / grid);
+		float on_river = step(0.002, rv.g) * (1.0 - is_water);
+		float dc = rv.r * 0.75;
+		float rh = rv.g * 0.4;
+		float px1 = 1.0 / max(cell_px, 1.0);
+		float hh = max(rh, 0.7 * px1);
+		float rwater = (1.0 - smoothstep(hh - px1, hh + px1, dc)) * on_river;
+		float rbank = (1.0 - smoothstep(hh, hh + max(0.08, 3.0 * px1) + rh * 0.8, dc)) * on_river * (1.0 - paper);
+		float center = 1.0 - clamp(dc / max(hh, 1e-4), 0.0, 1.0);
+		vec3 rcol = mix(vec3(0.27, 0.54, 0.55), vec3(0.14, 0.36, 0.44), center * smoothstep(0.02, 0.10, rh));
+		if (tex_ready > 0.5) {
+			float rwl = luma(tex_notile(tex_water, cell / 1.5 + vec2(TIME * 0.006, TIME * 0.003))) / 0.286;
+			rcol *= 1.0 + (rwl - 1.0) * 0.45 * smoothstep(18.0, 60.0, cell_px);
+		}
+		rcol = mix(rcol, vec3(0.36, 0.50, 0.58), paper);
+		col = mix(col, col * vec3(0.70, 0.72, 0.60), rbank * 0.6);
+		col = mix(col, rcol, rwater);
+	}
 
 	// 選到的省份或勢力：整片提亮、邊緣金色。
 	bool sel = (bp == sel_province && sel_province > 0) || (bg == sel_group && sel_group > 0);

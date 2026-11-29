@@ -105,7 +105,6 @@ public partial class DemoHexMap
         m.SetShaderParameter("age_vignette", vignette);
         m.SetShaderParameter("age_shimmer", shimmer);
 
-        DrawRivers(origin, cellPx);
         DrawSeaLanes(origin, cellPx); // 第 08-42 章：航線
         DrawPorts(origin, cellPx); // 第 08-67 章：港口與船
         DrawTradeLinks(origin, cellPx); // 第 08-23 章：商路
@@ -325,6 +324,7 @@ public partial class DemoHexMap
         _landTexture = Upload(_landTexture, world.Columns, world.Rows, bytes);
         _politicalMaterial!.SetShaderParameter("land", _landTexture);
         _rivers = null; // 換世界時河流重算
+        BuildRiverField(); // 第 08-83 章：河流畫進地面（換世界才重烘）
     }
 
     /// <summary>【TEMP】第 08-41 章：到海岸的距離算到幾格為止（再遠都當最深的海、最內陸）。</summary>
