@@ -15,8 +15,6 @@ namespace WorldSimulation.GodotClient;
 /// </summary>
 public partial class DemoHexMap
 {
-    /// <summary>【TEMP】政治地圖最大放大（每格半徑像素）。</summary>
-    private const float TempPoliticalMaxRadius = 64f;
 
     /// <summary>【TEMP】省份最短重算間隔（毫秒）：快轉時每週都會變，最多每這麼久重算一次。</summary>
     private const ulong TempProvinceRefreshMs = 250;
