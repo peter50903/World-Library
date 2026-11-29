@@ -211,7 +211,8 @@ public partial class DemoHexMap
         EnsureRivers();
         if (_rivers is null || _rivers.Count == 0)
             return;
-        var paper = 1f - Mathf.SmoothStep(22f, 34f, cellPx);
+        // 第 08-66 章：有寫實材質、還沒有紙地圖素材時，遠看也是寫實地形，河照寫實的畫法。
+        var paper = GroundTexturesReady ? 0f : 1f - Mathf.SmoothStep(22f, 34f, cellPx);
         var full = Mathf.Clamp(cellPx * 0.2f, 1.4f, 40f) * Mathf.Lerp(1f, 0.55f, paper);
         var view = new Rect2(Vector2.Zero, Size).Grow(cellPx * 2f);
         var bankColor = new Color(0.19f, 0.21f, 0.12f);
