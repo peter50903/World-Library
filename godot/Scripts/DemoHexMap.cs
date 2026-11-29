@@ -248,6 +248,7 @@ public partial class DemoHexMap : Control
     {
         Resized += QueueRedraw;
         MouseExited += () => _middleDragging = _rightDragging = false;
+        ApplyTooltipTheme(); // 第 08-69 章：滑鼠提示只有一層金邊框
         QueueRedraw();
     }
 
