@@ -28,7 +28,8 @@ public sealed record DemoDemonRealmContext(long ThroneCellId, string Name, IRead
 /// <item>興起：魔物時代每一段最多一次——有一座至少 <see cref="TempMinLayers"/> 層、還有怪物的陸上地下城時，最大的一座（層數多、怪物多、出現早的先）
 ///   的魔王建立「某某魔王國」；離王座 <see cref="TempReach"/> 格內、陸路走得到的活躍地下城都聽命於魔王。</item>
 /// <item>魔王軍：成員地下城的獸潮打得更遠（<see cref="TempSwarmReach"/> 格）、怪物到上限的 <see cref="TempMusterPercent"/>% 就出擊、淺洞窟也會出擊、
-///   攻得破城鎮，一隻怪物抵 <see cref="TempArmyWeight"/> 個人（怪物×這個數比全村的人多就攻得破）；王座的怪物再強 <see cref="TempThroneLevels"/> 級。</item>
+///   攻得破城鎮，一隻怪物抵 <see cref="TempArmyWeight"/> 個人（怪物×這個數比全村的人多就攻得破）；王座的怪物再強 <see cref="TempThroneLevels"/> 級、
+///   繁衍快 <see cref="TempThroneSpawnFactor"/> 倍（魔王召喚）。</item>
 /// <item>國土：成員地下城的地盤，加上離王座 <see cref="TempThroneLand"/> 格、離成員 <see cref="TempMemberLand"/> 格內不屬於人類的陸地；人類不能在國土上建村。</item>
 /// <item>魔物佔領地：被魔王軍攻破的聚落成為佔領地（遺跡，魔王國存在時不能重建）。</item>
 /// <item>反擊：討伐王座的遠征軍可以從更遠的地方來（多 <see cref="TempHuntReachBonus"/> 格）。</item>
@@ -40,10 +41,10 @@ public static class DemoDemonRealms
 {
     /// <summary>
     /// 【TEMP】王座至少幾層；成員離王座幾格；魔王軍獸潮打幾格；王座怪物多幾級；討伐王座多幾格；國土離王座、成員幾格；
-    /// 魔王軍一隻怪物抵幾個人（攻破看怪物×這個數比全村的人多）；魔王軍在怪物到上限的幾 % 就出擊。
+    /// 魔王軍一隻怪物抵幾個人（攻破看怪物×這個數比全村的人多）；魔王軍在怪物到上限的幾 % 就出擊；王座的怪物繁衍快幾倍。
     /// </summary>
     public const int TempMinLayers = 2, TempReach = 16, TempSwarmReach = 10, TempThroneLevels = 1, TempHuntReachBonus = 6, TempThroneLand = 6, TempMemberLand = 4,
-        TempArmyWeight = 3, TempMusterPercent = 75;
+        TempArmyWeight = 3, TempMusterPercent = 75, TempThroneSpawnFactor = 3;
 
     public const string Suffix = "魔王國";
 

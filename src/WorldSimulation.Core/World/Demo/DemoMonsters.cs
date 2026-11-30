@@ -294,17 +294,28 @@ public static class DemoMonsters
                 case DemoSettlementEventKind.DungeonAwakened when dungeonAt(e.Count) is { } awake:
                     _base[e.Count] = (e.Week, Initial(awake), false);
                     break;
-                case DemoSettlementEventKind.DemonRealmRose when dungeonAt(e.Count) is not null: // 第 08-96 章
+                case DemoSettlementEventKind.DemonRealmRose when dungeonAt(e.Count) is { } seat: // 第 08-96 章
+                    Rebase(seat, e.Count, e.Week);
                     Demon = new DemoDemonRealm(e.Count, e.Week, DemoDemonRealms.NameOf(e.Count));
                     DemonRoseWeek = e.Week;
                     break;
                 case DemoSettlementEventKind.DemonRealmFell when Demon?.ThroneCellId == e.Count:
+                    if (dungeonAt(e.Count) is { } fallen)
+                        Rebase(fallen, e.Count, e.Week);
                     Demon = null;
                     break;
                 case DemoSettlementEventKind.DemonOccupied when Demon is { } realm && realm.ThroneCellId == e.Count:
                     Demon = realm with { Occupied = realm.Occupied.Add(e.SettlementId) };
                     break;
             }
+        }
+
+        /// <summary>第 08-96 章：從這一週起重新算繁衍（沉寂中的不動）。</summary>
+        private void Rebase(DemoDungeon dungeon, long cellId, int week)
+        {
+            if (_base.TryGetValue(cellId, out var b) && b.Dormant)
+                return;
+            _base[cellId] = (week, Count(dungeon, cellId, week), false);
         }
 
         /// <summary>某週結束時的怪物數。</summary>
@@ -315,7 +326,9 @@ public static class DemoMonsters
                 return 0;
             var weeks = Math.Max(0, week - from);
             var surge = weeks > 0 && SurgeWeeks is { } dark ? dark(from, week) : 0; // 第 12-2j 章：黑暗時代每週算兩週
-            return Math.Min(Cap(dungeon), count + (weeks + surge) / TempSpawnWeeks);
+            // 第 08-96 章：魔王的巢穴召喚得更快（興起、覆滅時重設基準，前後各照各的速度）。
+            var every = Demon?.ThroneCellId == cellId ? Math.Max(1, TempSpawnWeeks / DemoDemonRealms.TempThroneSpawnFactor) : TempSpawnWeeks;
+            return Math.Min(Cap(dungeon), count + (weeks + surge) / every);
         }
 
         public DemoMonsterNest At(DemoDungeon dungeon, long cellId, int week)
