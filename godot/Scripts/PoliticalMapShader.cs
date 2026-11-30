@@ -405,7 +405,8 @@ void fragment() {
 			float rx = texture(relief, (cell + vec2(0.6, 0.0)) / grid).r - texture(relief, (cell - vec2(0.6, 0.0)) / grid).r;
 			float ry = texture(relief, (cell + vec2(0.0, 0.6)) / grid).r - texture(relief, (cell - vec2(0.0, 0.6)) / grid).r;
 			rlit = clamp(0.5 - (rx + ry) * 1.1, 0.0, 1.0);
-			float snow = smoothstep(0.74, 0.90, rel + jag * 0.24 + (lit - 0.5) * 0.14) * mtn;
+			// 第 08-99a 章截圖：雪蓋了大半座山，雪線往上提（只留山頂與稜線）。
+			float snow = smoothstep(0.82, 0.95, rel + jag * 0.26 + (lit - 0.5) * 0.14) * mtn;
 			base = mix(base, tex_notile(tex_mountain, cell / 4.0) * (0.90 + 0.20 * macro2), mtn);
 			base = mix(base, tex_notile(tex_snow, cell / 4.0), snow);
 		}
