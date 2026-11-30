@@ -107,6 +107,12 @@ public partial class ObserverRoot
                 column.AddChild(BonusChips(line[..colon], line[(colon + 1)..].Split('、', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)));
                 continue;
             }
+            // 第 08-92 章：「某某：甲、乙、丙」這種短項目清單（特質、信條、技術…）拆成小籤。
+            if (colon > 0 && colon <= 8 && line[(colon + 1)..].Split('、') is { Length: >= 2 } items && items.All(i => i.Trim().Length is > 0 and <= 10))
+            {
+                column.AddChild(BonusChips(line[..colon], items.Select(i => i.Trim())));
+                continue;
+            }
             var row = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, TooltipText = line };
             row.AddThemeConstantOverride("separation", 6);
             if (SmallIcon(LineIcon(line), 18) is { } icon)
