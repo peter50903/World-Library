@@ -46,10 +46,10 @@ public static class DemoDemonRealms
     /// <summary>魔王國的名字（「某某魔王國」）。</summary>
     public static string NameOf(long throneCellId)
     {
-        var h = unchecked((ulong)throneCellId * 0x9E3779B97F4A7C15UL);
-        h ^= h >> 29;
+        // 格編號的各位數（16×12×8 種組合）：不另做雜湊、不抽亂數（第 04 章 a 節：Core/Rng 以外不自製雜湊常數）。
+        var h = (ulong)Math.Max(0L, throneCellId);
         return TempHead[(int)(h % (ulong)TempHead.Length)] + TempMid[(int)(h / 16 % (ulong)TempMid.Length)]
-            + TempTail[(int)(h / 256 % (ulong)TempTail.Length)] + Suffix;
+            + TempTail[(int)(h / 192 % (ulong)TempTail.Length)] + Suffix;
     }
 
     /// <summary>可以稱王的地下城：活躍、陸上、夠深；層數多、怪物多、出現早、格編號小的先。</summary>
