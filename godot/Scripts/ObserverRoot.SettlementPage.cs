@@ -123,7 +123,7 @@ public partial class ObserverRoot
     private Control Fold(string title, IEnumerable<string> lines)
     {
         var box = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        var body = WrapLabel(string.Join("\n", lines));
+        var body = DetailRows(lines); // 第 08-85 章：摺起來的細節也配圖示
         var open = _openFolds.Contains(title);
         body.Visible = open;
         var toggle = new Button { Text = (open ? "▾ " : "▸ ") + title, Flat = true, FocusMode = FocusModeEnum.None, Alignment = HorizontalAlignment.Left };

@@ -135,8 +135,17 @@ public partial class ObserverRoot
         if (scene.Progress is { } progress)
             column.AddChild(IconRow("ic_stat_22", progress.Headline, null,
                 string.Join("\n", progress.Steps.Select(s => s.Line)) + "\n（人口夠、本級設施任兩種解鎖並蓋好建築，下次週結算就升級）"));
-        if (scene.Bonus.Line() is { } bonus)
-            column.AddChild(IconRow("b12_ic_cat_admin", bonus, null, "完好的建築才有作用；同一種只算一次（城牆、塔樓、城堡看城防）"));
+        if (scene.Bonus.Any)
+        {
+            // 第 08-85 章：建築加成拆成一顆顆圖示小籤（原本是一長行字；CK3 的修正值列表）。
+            column.AddChild(IconRow("b12_ic_cat_admin", "建築加成", null, "完好的建築才有作用；同一種只算一次（城牆、塔樓、城堡看城防）", 20));
+            var chips = new HFlowContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            chips.AddThemeConstantOverride("h_separation", 4);
+            chips.AddThemeConstantOverride("v_separation", 4);
+            foreach (var (kind, text) in scene.Bonus.Parts())
+                chips.AddChild(Chip(BonusIcon(kind), text, text, false));
+            column.AddChild(chips);
+        }
         var rows = DemoHoldingReport.Rows(scene);
         if (rows.Count > 0)
         {

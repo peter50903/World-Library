@@ -931,28 +931,10 @@ public partial class ObserverRoot
             column.AddChild(links);
         // 第 08-18i 章（GPT 試玩回饋 03）：頁首四塊（【人口】【糧食】【隸屬】【危機】）放在框裡、字大一點，其餘是細節。
         var glance = tab.Lines.Where(l => l.StartsWith("【", StringComparison.Ordinal)).ToList();
+        // 第 08-85 章：重點改成圖示卡片（危機亮紅底），其他各行配圖示、年齡組成畫成條、加成拆成小籤。
         if (glance.Count > 0)
-        {
-            var box = new PanelContainer();
-            box.AddThemeStyleboxOverride("panel", new StyleBoxFlat
-            {
-                BgColor = new Color(0.90f, 0.84f, 0.70f), BorderColor = new Color(0.45f, 0.33f, 0.18f),
-                BorderWidthLeft = 1, BorderWidthRight = 1, BorderWidthTop = 1, BorderWidthBottom = 1,
-                ContentMarginLeft = 8, ContentMarginRight = 8, ContentMarginTop = 6, ContentMarginBottom = 6
-            });
-            var lines = new VBoxContainer();
-            foreach (var line in glance)
-            {
-                var label = WrapLabel(line);
-                label.AddThemeFontSizeOverride("font_size", TempDetailFontSize + 1);
-                if (line.StartsWith("【危機】", StringComparison.Ordinal) && line != "【危機】無")
-                    label.AddThemeColorOverride("font_color", new Color(0.62f, 0.10f, 0.06f));
-                lines.AddChild(label);
-            }
-            box.AddChild(lines);
-            column.AddChild(box);
-        }
-        column.AddChild(WrapLabel(string.Join("\n", tab.Lines.Where(l => !glance.Contains(l)))));
+            column.AddChild(GlanceRows(glance));
+        column.AddChild(DetailRows(tab.Lines.Where(l => !glance.Contains(l))));
         return column;
     }
 
