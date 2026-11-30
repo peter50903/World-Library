@@ -455,7 +455,8 @@ public static class DemoMonsters
             else if (exp is null || week < exp.ArriveWeek) // 遠征軍打到城下時怪物死守，不出巢
             {
                 // 第 12-2h 章：獸潮——滿員的地下城全軍出擊；第 08-50 章起先出巢、走到了才打。
-                if (monsters >= Cap(nest.Dungeon) && (nest.Dungeon.Layers >= TempSwarmMinLayers || member) // 第 12-2j 章：淺洞窟不爆獸潮（魔王軍例外）
+                if (monsters >= (member ? Math.Max(1, Cap(nest.Dungeon) * DemoDemonRealms.TempMusterPercent / 100) : Cap(nest.Dungeon)) // 第 08-96 章：魔王軍不必滿員
+                    && (nest.Dungeon.Layers >= TempSwarmMinLayers || member) // 第 12-2j 章：淺洞窟不爆獸潮（魔王軍例外）
                     && (int)(Draw(rng, week, slot, 4) % 100UL) < SwarmPercent(age))
                 {
                     var reach = member ? DemoDemonRealms.TempSwarmReach : TempSwarmReach; // 第 08-96 章：魔王軍打得更遠
@@ -480,7 +481,7 @@ public static class DemoMonsters
                 var tier = tierOf?.Invoke(prey.Id) ?? DemoSettlementTier.Camp;
                 var people = residents(prey.Id);
                 var breaks = member && SwarmBreaks(nest.Dungeon) < DemoSettlementTier.Town ? DemoSettlementTier.Town : SwarmBreaks(nest.Dungeon); // 第 08-96 章：魔王軍攻得破城鎮
-                var broken = slain * 2 < monsters && monsters > people && tier <= breaks // 怪物比全村的人還多才攻得破
+                var broken = slain * 2 < monsters && monsters * (member ? DemoDemonRealms.TempArmyWeight : 1L) > people && tier <= breaks // 怪物比全村的人還多才攻得破（第 08-96 章：魔王軍一隻抵三人）
                     && !walls.HoldsSwarm // 第 08-34 章：城牆耐久三成以上、城門完好時攻不破
                     && living.Count - overrun > lastStand; // 世上只剩幾個有人的聚落時人類死守
                 if (broken)

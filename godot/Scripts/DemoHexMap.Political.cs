@@ -232,7 +232,8 @@ public partial class DemoHexMap
         _provincesBuiltMs = now;
         _provinceKey = key;
         var visible = Sites.Settlements.Where(s => !s.IsRuin && !FadedRuins.Contains(s.Id));
-        _provinces = DemoProvinceMap.Compute(World, visible, Territory, id => SettlementScale.TryGetValue(id, out var s) ? s.Tier : DemoSettlementTier.Camp, MonsterNests);
+        _provinces = DemoProvinceMap.Compute(World, visible, Territory, id => SettlementScale.TryGetValue(id, out var s) ? s.Tier : DemoSettlementTier.Camp, MonsterNests,
+            DemonRealm is null ? null : DemonCells()); // 第 08-96 章：魔王國的國土是荒野（省份不長進去）
         _provinceIndex.Clear();
         var ids = new SortedSet<int>();
         for (var r = 0; r < World.Rows; r++)

@@ -81,7 +81,7 @@ public partial class DemoHexMap
         foreach (var c in cells)
             sum += PoliticalCenter(origin, cellPx, c.Column, c.Row);
         var mid = sum / cells.Count;
-        var size = far ? Mathf.Clamp((int)(cellPx * 1.5f), 20, 32) : Mathf.Clamp((int)(cellPx * 0.45f), 18, 30);
+        var size = far ? Mathf.Clamp((int)(cellPx * 1.5f), 20, 32) : Mathf.Clamp((int)(cellPx * 0.6f), 20, 34);
         var text = realm.Name;
         var width = font.GetStringSize(text, HorizontalAlignment.Left, -1, size).X;
         var baseline = mid + new Vector2(-width / 2f, -cellPx * (far ? 0.9f : 0.6f));
