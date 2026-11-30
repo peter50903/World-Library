@@ -1584,6 +1584,9 @@ public partial class ObserverRoot : Control
         if (!dungeonCells.SequenceEqual(_hexMap.Dungeons))
             _hexMap.Dungeons = dungeonCells; // 第 12-1 章 C4（沒變就沿用，地圖的生物快取才不會每次重算）
         _hexMap.MonsterNests = _world.MonsterNests(_world.CommittedWeeks); // 第 12-2 章：怪物數與勢力範圍
+        _hexMap.DemonRealm = _world.DemonRealm(_hexMap.MonsterNests); // 第 08-96 章：魔王國
+        if (_hexMap.DemonRealm is { Occupied.Count: > 0 } demon && _hexMap.FadedRuins.Overlaps(demon.Occupied))
+            _hexMap.FadedRuins = _hexMap.FadedRuins.Except(demon.Occupied).ToHashSet(); // 魔物佔領地不淡出
         _hexMap.CurrentWeek = _world.CommittedWeeks;
         Part("M_Monsters");
         _struggles = _world.Realms().Struggles.Values.ToList(); // 第 08-19b 章：進行中的脫離鬥爭（勢力頁與地圖交戰用）

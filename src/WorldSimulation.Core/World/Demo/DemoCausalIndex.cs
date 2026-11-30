@@ -378,6 +378,10 @@ public sealed class DemoCausalIndex
             case DemoSettlementEventKind.ExpeditionSetOut:
             case DemoSettlementEventKind.SwarmSetOut: // 第 08-50 章
                 return parent is null && DemoMonsters.DecodeKills(e.Count) is { CellId: > 0, Kills: > 0 } ? null : "遠征出發、獸潮出巢是根因，事件人數欄是格編號×1000＋行軍週數";
+            case DemoSettlementEventKind.DemonRealmRose: // 第 08-96 章
+            case DemoSettlementEventKind.DemonRealmFell:
+            case DemoSettlementEventKind.DemonOccupied:
+                return parent is null && e.Count > 0 ? null : "魔王國興起、覆滅與魔物佔領是根因，事件人數欄必須是王座的格編號";
             case DemoSettlementEventKind.ExpeditionReturned:
             case DemoSettlementEventKind.DungeonCleared:
             case DemoSettlementEventKind.DungeonAwakened:

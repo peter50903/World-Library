@@ -1,0 +1,136 @@
+using System.Collections.Immutable;
+
+namespace WorldSimulation.Core.World.Demo;
+
+/// <summary>
+/// 第 08-96 章：魔王國（由事件推得、不另存）。<see cref="ThroneCellId"/>＝魔王的巢穴（地下城格編號）；
+/// <see cref="Occupied"/>＝被魔王軍攻破、成為魔物佔領地的聚落（遺跡）；<see cref="Members"/>＝本週聽命於魔王的地下城（格編號，含王座；由目前的地下城推得）。
+/// </summary>
+public sealed record DemoDemonRealm(long ThroneCellId, int RoseWeek, string Name)
+{
+    public ImmutableHashSet<int> Occupied { get; init; } = ImmutableHashSet<int>.Empty;
+
+    public IReadOnlyList<long> Members { get; init; } = Array.Empty<long>();
+
+    /// <summary>魔王的名字（國名去掉「魔王國」）。</summary>
+    public string Lord => Name.EndsWith(DemoDemonRealms.Suffix, StringComparison.Ordinal) ? Name[..^DemoDemonRealms.Suffix.Length] : Name;
+}
+
+/// <summary>第 08-96 章：週結算時給怪物行動用的魔王國（王座、國名、成員地下城）。</summary>
+public sealed record DemoDemonRealmContext(long ThroneCellId, string Name, IReadOnlySet<long> Members);
+
+/// <summary>
+/// 第 08-96 章【TEMP 規則】魔王國（使用者 2026-11-30：怪物在魔物時代大量出現、變強，甚至建立自己的帝國；提案後「照你推薦的做」）。
+/// <list type="number">
+/// <item>興起：魔物時代每一段最多一次——有一座至少 <see cref="TempMinLayers"/> 層、還有怪物的陸上地下城時，最大的一座（層數多、怪物多、出現早的先）
+///   的魔王建立「某某魔王國」；離王座 <see cref="TempReach"/> 格內、陸路走得到的活躍地下城都聽命於魔王。</item>
+/// <item>魔王軍：成員地下城的獸潮打得更遠（<see cref="TempSwarmReach"/> 格）、淺洞窟也會出擊、攻得破城鎮；王座的怪物再強 <see cref="TempThroneLevels"/> 級。</item>
+/// <item>魔物佔領地：被魔王軍攻破的聚落成為佔領地（遺跡，魔王國存在時不能重建）。</item>
+/// <item>反擊：討伐王座的遠征軍可以從更遠的地方來（多 <see cref="TempHuntReachBonus"/> 格）。</item>
+/// <item>覆滅：魔物時代結束、或王座的怪物被殺光；佔領地回歸廢墟（可以重建）。這一段魔物時代不會再興起。</item>
+/// </list>
+/// 參考：CK3 的蒙古入侵（某個時間冒出的超強勢力，會擴張也會瓦解）、文明帝國 VI 的蠻族部落模式、WorldBox 的非人種族王國。
+/// </summary>
+public static class DemoDemonRealms
+{
+    /// <summary>【TEMP】王座至少幾層；成員離王座幾格；魔王軍獸潮打幾格；王座怪物多幾級；討伐王座多幾格。</summary>
+    public const int TempMinLayers = 2, TempReach = 12, TempSwarmReach = 10, TempThroneLevels = 1, TempHuntReachBonus = 6;
+
+    public const string Suffix = "魔王國";
+
+    /// <summary>【TEMP】魔王名字的音節（依王座格編號決定，同一個地下城永遠同名）。</summary>
+    private static readonly string[] TempHead = { "巴", "莫", "阿", "卡", "薩", "維", "厄", "佐", "格", "魯", "奈", "塔", "貝", "瑪", "伊", "烏" };
+    private static readonly string[] TempMid = { "爾", "洛", "斯", "隆", "茲", "納", "克", "姆", "迦", "瑟", "里", "德" };
+    private static readonly string[] TempTail = { "巴斯", "頓", "克", "洛斯", "斯", "爾", "蒙", "薩" };
+
+    /// <summary>魔王國的名字（「某某魔王國」）。</summary>
+    public static string NameOf(long throneCellId)
+    {
+        var h = unchecked((ulong)throneCellId * 0x9E3779B97F4A7C15UL);
+        h ^= h >> 29;
+        return TempHead[(int)(h % (ulong)TempHead.Length)] + TempMid[(int)(h / 16 % (ulong)TempMid.Length)]
+            + TempTail[(int)(h / 256 % (ulong)TempTail.Length)] + Suffix;
+    }
+
+    /// <summary>可以稱王的地下城：活躍、陸上、夠深；層數多、怪物多、出現早、格編號小的先。</summary>
+    public static DemoMonsterNest? PickThrone(IEnumerable<DemoMonsterNest> nests)
+    {
+        ArgumentNullException.ThrowIfNull(nests);
+        return nests.Where(n => !n.Dormant && n.Monsters > 0 && !n.AtSea && n.Dungeon.Layers >= TempMinLayers)
+            .OrderByDescending(n => n.Dungeon.Layers).ThenByDescending(n => n.Monsters).ThenBy(n => n.Dungeon.AppearedWeek).ThenBy(n => n.CellId)
+            .FirstOrDefault();
+    }
+
+    /// <summary>本週聽命於魔王的地下城（格編號，王座在最前；王座已沉寂或不在＝空）。</summary>
+    public static IReadOnlyList<long> Members(long throneCellId, IReadOnlyList<DemoMonsterNest> nests, DemoHexWorld map)
+    {
+        ArgumentNullException.ThrowIfNull(nests);
+        ArgumentNullException.ThrowIfNull(map);
+        var throne = nests.FirstOrDefault(n => n.CellId == throneCellId);
+        if (throne is null || throne.Dormant || throne.Monsters <= 0)
+            return Array.Empty<long>();
+        return new[] { throneCellId }.Concat(nests.Where(n => n.CellId != throneCellId && !n.Dormant && n.Monsters > 0 && !n.AtSea
+                && DemoHexWorld.Distance(n.Dungeon.Cell, throne.Dungeon.Cell) <= TempReach
+                && DemoMonsters.LandReach(map, throne.Dungeon.Cell, n.Dungeon.Cell))
+            .Select(n => n.CellId)).ToList();
+    }
+
+    /// <summary>給週結算的怪物行動用（沒有魔王國、或王座已沉寂＝null）。</summary>
+    public static DemoDemonRealmContext? Context(DemoDemonRealm? realm, IReadOnlyList<DemoMonsterNest> nests, DemoHexWorld map)
+    {
+        if (realm is null)
+            return null;
+        var members = Members(realm.ThroneCellId, nests, map);
+        return members.Count == 0 ? null : new DemoDemonRealmContext(realm.ThroneCellId, realm.Name, members.ToHashSet());
+    }
+
+    /// <summary>
+    /// 本週魔王國的興起與覆滅（接在怪物事件之後，編號從 <paramref name="nextEventId"/> 起）。<paramref name="nests"/>＝本週開始時的地下城；
+    /// <paramref name="ageFromWeek"/>＝目前這一段時代從第幾週起；<paramref name="lastRoseWeek"/>＝上一次興起是第幾週（沒有＝int.MinValue）。
+    /// </summary>
+    public static IReadOnlyList<DemoSettlementEvent> Advance(int week, TimeSpan worldTime, DemoAge age, int ageFromWeek, DemoDemonRealm? realm,
+        int lastRoseWeek, IReadOnlyList<DemoMonsterNest> nests, DemoMonsters.Plan plan, DemoWorldSites sites, DemoHexWorld map, long nextEventId)
+    {
+        ArgumentNullException.ThrowIfNull(nests);
+        ArgumentNullException.ThrowIfNull(plan);
+        ArgumentNullException.ThrowIfNull(sites);
+        ArgumentNullException.ThrowIfNull(map);
+        var events = new List<DemoSettlementEvent>();
+        string Name(int id) => sites.Settlements.FirstOrDefault(s => s.Id == id)?.Name ?? $"#{id}";
+        void Add(int settlementId, DemoSettlementEventKind kind, long count, string cause)
+            => events.Add(new DemoSettlementEvent(week, worldTime, settlementId, Name(settlementId), kind, count, cause + "【TEMP】",
+                EventId: checked(nextEventId + events.Count)));
+        if (realm is not null)
+        {
+            var throne = nests.FirstOrDefault(n => n.CellId == realm.ThroneCellId);
+            var lair = throne?.Dungeon.Name ?? "魔王的巢穴";
+            var near = throne?.Dungeon.NearSettlementId ?? sites.Settlements.Select(s => s.Id).DefaultIfEmpty(0).Min();
+            var occupied = realm.Occupied.Count == 0 ? "" : $"，{realm.Occupied.Count} 處佔領地回歸廢墟";
+            if (throne is not null && plan.Cleared.Any(n => n.CellId == realm.ThroneCellId))
+            {
+                // 殺光王座怪物的聚落（本週最後一筆對王座的擊殺）。
+                var hero = plan.Kills.LastOrDefault(k => k.CellId == realm.ThroneCellId && k.Kills > 0).SettlementId;
+                Add(hero > 0 ? hero : near, DemoSettlementEventKind.DemonRealmFell, realm.ThroneCellId,
+                    $"{(hero > 0 ? Name(hero) + "的軍隊" : "人類")}攻陷{lair}、討伐魔王{realm.Lord}，{realm.Name}覆滅{occupied}");
+                return events;
+            }
+            if (age != DemoAge.Monster || throne is null || throne.Dormant || throne.Monsters <= 0)
+            {
+                Add(near, DemoSettlementEventKind.DemonRealmFell, realm.ThroneCellId,
+                    age != DemoAge.Monster ? $"魔物時代結束，{realm.Name}瓦解{occupied}" : $"魔王{realm.Lord}的巢穴沉寂，{realm.Name}瓦解{occupied}");
+                return events;
+            }
+            return events;
+        }
+        if (age != DemoAge.Monster || lastRoseWeek >= ageFromWeek)
+            return events;
+        var cleared = plan.Cleared.Select(n => n.CellId).ToHashSet();
+        if (PickThrone(nests.Where(n => !cleared.Contains(n.CellId))) is not { } seat)
+            return events;
+        var name = NameOf(seat.CellId);
+        var vassals = Members(seat.CellId, nests.Where(n => !cleared.Contains(n.CellId)).ToList(), map).Count - 1;
+        Add(seat.Dungeon.NearSettlementId, DemoSettlementEventKind.DemonRealmRose, seat.CellId,
+            $"{seat.Dungeon.Name}的魔王{name[..^Suffix.Length]}崛起，建立{name}" + (vassals > 0 ? $"，統領附近 {vassals} 座地下城" : ""));
+        return events;
+    }
+}

@@ -99,6 +99,7 @@ public sealed class BalanceTracker
         public long Population, Births, MonsterDeaths, WarDeaths, Slain, Largest, Tax, Trade;
         public int Living, Ruins, Rebuilt, Swarms, Overruns, Cleared, Lairs, Monsters, Towns, Cities, Capitals, Kingdoms;
         public int Wars, Conquests, HolyWars, Faiths, HolySites, HolySwaps; // 第 08-93 章
+        public int DemonRose, DemonFell, DemonOccupied; // 第 08-96 章
         public string Crown = "", CityFacilities = "";
         public char Age, Era;
     }
@@ -144,6 +145,15 @@ public sealed class BalanceTracker
                         break;
                     case DemoSettlementEventKind.Conquered:
                         _current.Conquests++;
+                        break;
+                    case DemoSettlementEventKind.DemonRealmRose: // 第 08-96 章
+                        _current.DemonRose++;
+                        break;
+                    case DemoSettlementEventKind.DemonRealmFell:
+                        _current.DemonFell++;
+                        break;
+                    case DemoSettlementEventKind.DemonOccupied:
+                        _current.DemonOccupied++;
                         break;
                     case DemoSettlementEventKind.FaithConverted when e.Cause.StartsWith("聖地易手", StringComparison.Ordinal):
                         _current.HolySwaps++;
@@ -210,6 +220,7 @@ public sealed class BalanceTracker
             Row("巢/怪", s => string.Create(CultureInfo.InvariantCulture, $"{s.Lairs}/{s.Monsters}")),
             Row("戰/征/聖戰", s => string.Create(CultureInfo.InvariantCulture, $"{s.Wars}/{s.Conquests}/{s.HolyWars}")), // 第 08-93 章
             Row("信仰/聖地/易手", s => string.Create(CultureInfo.InvariantCulture, $"{s.Faiths}/{s.HolySites}/{s.HolySwaps}")),
+            Row("魔王/滅/佔", s => string.Create(CultureInfo.InvariantCulture, $"{s.DemonRose}/{s.DemonFell}/{s.DemonOccupied}")), // 第 08-96 章
             Row("時代", s => s.Age.ToString()),
             Row("紀元", s => s.Era.ToString())
         });

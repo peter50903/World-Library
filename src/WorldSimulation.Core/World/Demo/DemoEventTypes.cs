@@ -80,7 +80,10 @@ public static class DemoEventTypes
         [DemoSettlementEventKind.BuildingRuined] = new("TEMP_EV_BUILDING_RUINED", "建築毀損", CauseRootCategory.Disaster),
         [DemoSettlementEventKind.ExpeditionSetOut] = new("TEMP_EV_EXPEDITION_SET_OUT", "遠征出發", CauseRootCategory.Disaster), // 第 08-50 章
         [DemoSettlementEventKind.SwarmSetOut] = new("TEMP_EV_SWARM_SET_OUT", "獸潮出巢", CauseRootCategory.Disaster),
-        [DemoSettlementEventKind.ExpeditionReturned] = new("TEMP_EV_EXPEDITION_RETURNED", "遠征撤回", CauseRootCategory.Disaster)
+        [DemoSettlementEventKind.ExpeditionReturned] = new("TEMP_EV_EXPEDITION_RETURNED", "遠征撤回", CauseRootCategory.Disaster),
+        [DemoSettlementEventKind.DemonRealmRose] = new("TEMP_EV_DEMON_REALM_ROSE", "魔王國興起", CauseRootCategory.Disaster), // 第 08-96 章
+        [DemoSettlementEventKind.DemonRealmFell] = new("TEMP_EV_DEMON_REALM_FELL", "魔王國覆滅", CauseRootCategory.Disaster),
+        [DemoSettlementEventKind.DemonOccupied] = new("TEMP_EV_DEMON_OCCUPIED", "魔物佔領", CauseRootCategory.Disaster)
     };
 
     private static readonly HashSet<string> Known = ByKind.Values.Select(e => e.TypeId).ToHashSet(StringComparer.Ordinal);
