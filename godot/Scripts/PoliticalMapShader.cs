@@ -180,17 +180,18 @@ vec3 ink_stamp(vec2 gx, vec2 gy, vec2 id, vec2 f, vec2 off, float row, float sca
 	return textureGrad(tex_ink, uv, gx / (4.0 * scale), gy / (4.0 * scale)).rgb;
 }
 
-// 第 08-99b 章：紙地圖的圖案——丘陵每 1.25 格一個（高的畫山峰、最高的畫山脈），森林每格一叢（有些空著）；看圖案中心那一格的地形。
+// 第 08-99b 章：紙地圖的圖案——丘陵每 2 格一個（高的畫山峰、最高的畫山脈），森林每 2.5 格一叢（將近一半空著）；看圖案中心那一格的地形。
+// 第一版每格一個，遠看變成一格一格的小點（像方格紙），改成大而疏的圖案（CK3 紙地圖的山與樹是一個個手繪的大圖案）。
 vec3 paper_glyphs(vec2 c) {
 	vec3 m = vec3(1.0);
 	{
-		float density = 0.8;
+		float density = 0.5;
 		vec2 g = c * density;
 		vec2 gx = dFdx(g);
 		vec2 gy = dFdy(g);
 		vec2 id = floor(g);
 		vec2 f = fract(g);
-		vec2 off = (vec2(hash(id + 5.3), hash(id + 9.1)) - 0.5) * 0.24;
+		vec2 off = (vec2(hash(id + 5.3), hash(id + 9.1)) - 0.5) * 0.30;
 		ivec2 at = ivec2(clamp((id + 0.5 + off) / density, vec2(0.0), grid - 1.0));
 		if (int(texelFetch(land, at, 0).r * 255.0 + 0.5) == 3) {
 			float rel = relief_ready > 0.5 ? texelFetch(relief, at, 0).r : 0.3;
@@ -198,16 +199,16 @@ vec3 paper_glyphs(vec2 c) {
 		}
 	}
 	{
-		float density = 1.0;
+		float density = 0.4;
 		vec2 g = c * density + vec2(0.37, 0.61);
 		vec2 gx = dFdx(g);
 		vec2 gy = dFdy(g);
 		vec2 id = floor(g);
 		vec2 f = fract(g);
-		vec2 off = (vec2(hash(id + 2.9), hash(id + 6.4)) - 0.5) * 0.24;
+		vec2 off = (vec2(hash(id + 2.9), hash(id + 6.4)) - 0.5) * 0.30;
 		ivec2 at = ivec2(clamp((id + 0.5 + off - vec2(0.37, 0.61)) / density, vec2(0.0), grid - 1.0));
-		if (int(texelFetch(land, at, 0).r * 255.0 + 0.5) == 1 && hash(id + 2.2) > 0.25)
-			m *= ink_stamp(gx, gy, id, f, off, 3.0, 0.85);
+		if (int(texelFetch(land, at, 0).r * 255.0 + 0.5) == 1 && hash(id + 2.2) > 0.40)
+			m *= ink_stamp(gx, gy, id, f, off, 3.0, 0.90);
 	}
 	return m;
 }
