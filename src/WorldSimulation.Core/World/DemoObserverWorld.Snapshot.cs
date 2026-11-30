@@ -224,7 +224,9 @@ public sealed partial class DemoObserverWorld
             || faith.Settlements.Any(x => sites.Settlements.All(s => s.Id != x.SettlementId) || BadFaith(x.Shares))
             || faith.Settlements.Select(x => x.SettlementId).Distinct().Count() != faith.Settlements.Count
             || faith.Batches.Any(x => BadFaith(x.Shares))
-            || faith.Representatives.Any(r => !faithIds.Contains(r.CultureId)))
+            || faith.Representatives.Any(r => !faithIds.Contains(r.CultureId))
+            || faith.Sacred is null || faith.Sacred.Any(h => h is null || !faithIds.Contains(h.Keeper) || sites.Settlements.All(s => s.Id != h.SiteId)) // 第 08-94 章
+            || faith.Sacred.Select(h => h.SiteId).Distinct().Count() != faith.Sacred.Count)
             Reject("信仰狀態不合法");
         // 第 12-1 章 C1：野生動物（每格一組、不超過承載、狩獵名單指向存在的聚落且週次遞增）。
         if (weekly.HumanLifecycleEnabled)
@@ -262,7 +264,8 @@ public sealed partial class DemoObserverWorld
                 Faiths = faith.Faiths.Select(f => f with { Tenets = f.Tenets.ToImmutableList(), Doctrines = f.Doctrines.ToImmutableList() }).ToImmutableList(),
                 Settlements = faith.Settlements.ToImmutableList(),
                 Batches = faith.Batches.ToImmutableList(),
-                Representatives = faith.Representatives.ToImmutableList()
+                Representatives = faith.Representatives.ToImmutableList(),
+                Sacred = faith.Sacred.ToImmutableList() // 第 08-94 章
             }
         };
         // 第 08-6 章 e 節：近期週帳的工具加成＝該週以前已習得鍛造。

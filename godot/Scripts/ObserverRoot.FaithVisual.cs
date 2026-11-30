@@ -53,7 +53,7 @@ public partial class ObserverRoot
         row.AddThemeConstantOverride("separation", 10);
         card.AddChild(row);
         var holy = _world.Sites.Settlements.FirstOrDefault(s => s.Id == shown.HolySite);
-        var holder = holy is { IsRuin: false } ? state.MainFaithOf(holy.Id) : null;
+        var holder = holy is null ? null : state.KeeperOf(holy.Id); // 第 08-94 章：持有信仰（只在聖地之戰打贏時換人）
         row.AddChild(holder is { } h ? FaithSignControl(h, 44) : Swatch(new Color(0.55f, 0.50f, 0.42f)));
         var text = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         text.AddThemeConstantOverride("separation", 3);
@@ -64,6 +64,14 @@ public partial class ObserverRoot
         status.AddChild(Chip(mine ? "ic_stat_16" : "ic_stat_31",
             holy is null || holy.IsRuin ? "已成遺跡" : mine ? "在信徒手中" : holder is { } other && state.Faith(other) is { } of ? $"在「{of.Name}」手中" : "無人信奉",
             "聖地在手狂熱度 +30，失去聖地 −20（第 08-82 章）", !mine));
+        // 第 08-94 章：每座聖地每 100 年只能被打一次聖地之戰，打完鎖到下一個百年。
+        if (holy is not null)
+        {
+            var open = state.HolySiteOpen(holy.Id, _world.CommittedWeeks + 1);
+            var century = DemoFaiths.CenturyOf(_world.CommittedWeeks + 1);
+            status.AddChild(Chip(open ? "b11_sym_battle" : "ic_stat_35", open ? "這個百年可發動聖地之戰" : $"已鎖定・第 {(century + 1) * 100 + 1} 年解鎖",
+                "每座聖地每 100 年只能被打一次聖地之戰；打完（不管輸贏）鎖到下一個百年，平時不會易手", false));
+        }
         var rivals = state.Faiths.Where(f => f.ExtinctWeek == 0 && f.HolySite == shown.HolySite).OrderBy(f => f.Id).ToList();
         if (rivals.Count >= 2)
             status.AddChild(Chip("b11_sym_battle", $"{rivals.Count} 個信仰爭奪", string.Join("、", rivals.Select(f => f.Name)), true));

@@ -41,4 +41,22 @@ public sealed class DemoHolySiteTests
         Assert.Contains(DemoFaiths.Fervor(faiths, 2, alive, MainOf).Factors, f => f.Text == "聖地在手");
         Assert.Contains(DemoFaiths.Fervor(faiths, 1, alive, MainOf).Factors, f => f.Text == "失去聖地");
     }
+
+    [Fact]
+    public void EachHolySiteCanBeFoughtOverOncePerCentury()
+    {
+        var first = Enumerable.Range(1, 10_000).First(w => DemoFaiths.CenturyOf(w) == 1);
+        Assert.Equal(0, DemoFaiths.CenturyOf(first - 1));
+        var (_, alive) = Setup();
+        var site = alive[0].Id;
+        var state = DemoFaithState.Empty with
+        {
+            Faiths = ImmutableList.Create(Faith(1, site), Faith(2, alive[1].Id, site)),
+            Sacred = ImmutableList.Create(new DemoHolySite(site, 1, 0))
+        };
+        Assert.Equal(1, state.KeeperOf(site));
+        Assert.False(state.HolySiteOpen(site, first - 1)); // 這個百年打過了
+        Assert.True(state.HolySiteOpen(site, first)); // 下一個百年再開放
+        Assert.Equal(2, (state with { Sacred = ImmutableList<DemoHolySite>.Empty, Faiths = ImmutableList.Create(Faith(2, alive[1].Id, site)) }).KeeperOf(site));
+    }
 }

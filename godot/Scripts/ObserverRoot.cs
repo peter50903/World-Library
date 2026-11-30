@@ -1608,8 +1608,9 @@ public partial class ObserverRoot : Control
         // 第 08-54 章：聖地；第 08-82 章：一座聖地可以被好幾個信仰奉為聖地——徽章畫握著它的信仰（聖地聚落的主要信仰），沒人握著就畫最早的。
         var claims = _world.Culture.Faith.Faiths.Where(f => f.ExtinctWeek == 0).GroupBy(f => f.HolySite).ToList();
         _hexMap.HolySiteClaimants = claims.ToDictionary(g => g.Key, g => (IReadOnlyList<int>)g.OrderBy(f => f.Id).Select(f => f.Id).ToList());
-        _hexMap.HolySiteFaiths = claims.ToDictionary(g => g.Key,
-            g => _world.Culture.Faith.MainFaithOf(g.Key) is { } held && _world.Sites.Settlements.Any(s => s.Id == g.Key && !s.IsRuin) ? held : g.OrderBy(f => f.Id).First().Id);
+        // 第 08-94 章：徽章畫聖地的持有信仰（只在聖地之戰打贏時換人）；這個百年已打過聖地之戰的聖地鎖住。
+        _hexMap.HolySiteFaiths = claims.ToDictionary(g => g.Key, g => _world.Culture.Faith.KeeperOf(g.Key) ?? g.OrderBy(f => f.Id).First().Id);
+        _hexMap.HolySiteLocked = claims.Select(g => g.Key).Where(id => !_world.Culture.Faith.HolySiteOpen(id, _world.CommittedWeeks + 1)).ToHashSet();
         _hexMap.SettlementScale = Same(_hexMap.SettlementScale, _world.Sites.Settlements.ToDictionary(s => s.Id,
             s => (_world.SettlementPopulation(s.Id), _world.ChronicleOf(s.Id).Tier))); // 第 08-11 章：五級
         // 第 08-19 章、第 08-19a 章：勢力範圍與隸屬由 Core 依建築、工作地與人走的路推得（同一週沿用）。

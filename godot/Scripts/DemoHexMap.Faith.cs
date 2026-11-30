@@ -24,6 +24,9 @@ public partial class DemoHexMap
     /// <summary>第 08-82 章：每座聖地被哪些（還有信徒的）信仰奉為聖地——兩個以上就是爭奪中的聖地。</summary>
     public IReadOnlyDictionary<int, IReadOnlyList<int>> HolySiteClaimants { get; set; } = new Dictionary<int, IReadOnlyList<int>>();
 
+    /// <summary>第 08-94 章：這個百年已打過聖地之戰、鎖到下一個百年的聖地（光圈畫成灰藍）。</summary>
+    public IReadOnlySet<int> HolySiteLocked { get; set; } = new HashSet<int>();
+
     /// <summary>【TEMP】分裂出來的信仰每一代色相偏多少、明度變多少。</summary>
     private const float TempSchismHueStep = 0.035f, TempSchismValueStep = 0.16f;
 
@@ -127,7 +130,7 @@ public partial class DemoHexMap
                 _animatedOnScreen = true;
             var size = Mathf.Clamp(cellPx * 0.9f, 22f, 48f) * (chosen ? 1.25f : 1f);
             var badge = center - new Vector2(0f, size * 0.95f);
-            var gold = new Color(0.98f, 0.82f, 0.34f);
+            var gold = HolySiteLocked.Contains(siteId) ? new Color(0.62f, 0.70f, 0.82f) : new Color(0.98f, 0.82f, 0.34f); // 第 08-94 章：鎖住的灰藍
             DrawCircle(badge, size * 0.75f, new Color(gold, chosen ? 0.18f + 0.22f * pulse : 0.16f));
             DrawArc(badge, size * 0.68f, 0f, Mathf.Tau, 40, new Color(gold, 0.95f), chosen ? 3f + 2f * pulse : 2.5f, true);
             DrawFaithBadge(badge, size, faithId, 1f);
