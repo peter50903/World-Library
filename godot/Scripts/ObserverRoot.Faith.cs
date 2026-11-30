@@ -200,26 +200,10 @@ public partial class ObserverRoot
         head.AddChild(titles);
         _faithBody.AddChild(head);
 
-        // 聖地：在誰手裡（CK3：聖地被誰控制）。
-        if (_world.Sites.Settlements.FirstOrDefault(s => s.Id == shown.HolySite) is { } holy) // 第 08-82 章
-        {
-            var owner = _hexMap.Territory.RealmOf(holy.Id);
-            var ownerFaith = state.MainFaithOf(owner);
-            var keeper = _world.Sites.Settlements.FirstOrDefault(s => s.Id == owner) is { } lord ? TitledName(lord) : "無人";
-            var held = holy.IsRuin ? "已成遺跡" : ownerFaith == shown.Id ? "在信徒手中" : $"落在{keeper}（{(ownerFaith is { } of && state.Faith(of) is { } other ? other.Name : "無信仰")}）手中";
-            var holyRow = new HBoxContainer();
-            holyRow.AddChild(WarLabel($"聖地：{TitledName(holy)}｜{held}", 16, new Color(0.45f, 0.30f, 0.05f)));
-            var go = new Button { Text = "看聖地", FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ShrinkEnd };
-            var (column, rowAt) = (holy.Column, holy.Row);
-            go.Pressed += () =>
-            {
-                CloseModal();
-                ShowFaithOnMap(shown.Id);
-                _hexMap.FocusCell(_world.Map.GetCell(column, rowAt));
-            };
-            holyRow.AddChild(go);
-            _faithBody.AddChild(holyRow);
-        }
+        // 第 08-88 章：狂熱度量尺與來源、聖地卡（CK3 的信仰介面）。
+        if (shown.ExtinctWeek == 0)
+            _faithBody.AddChild(FervorSection(shown.Id));
+        _faithBody.AddChild(HolySiteCard(shown, state));
 
         // 家族：母信仰與分裂出去的信仰（可以點）。
         var family = new HFlowContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
@@ -257,8 +241,7 @@ public partial class ObserverRoot
             {
                 _faithBody.AddChild(new HSeparator());
                 _faithBody.AddChild(WarLabel(tab.Title, 19, TempWarInk));
-                var lines = tab.Title == "信條" ? tab.Lines.Skip(1) : tab.Lines; // 第一行是名字（上面已經有了）
-                _faithBody.AddChild(WarLabel(string.Join("\n", lines).Trim('\n'), 15));
+                _faithBody.AddChild(FaithTabVisual(tab)); // 第 08-88 章：卡片、小籤、長條、圖示列
             }
     }
 
