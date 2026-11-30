@@ -26,8 +26,7 @@ internal static class DemoHumanLifecycle
     public static (DemoWeeklyOutcome Outcome, DemoCohortDemography Population) Apply(
         DemoWeeklyOutcome weekly, DemoCohortDemography opening, DemoPopulationDraws draws, DemoNames names, long firstNewEventId = 1,
         DemoKnowledgeState? knowledge = null, Func<int, bool>? strongRule = null, IReadOnlySet<int>? heroDeeds = null,
-        Func<long, IReadOnlyCollection<string>>? houseGiven = null,
-        int maxHeroes = 1) // 第 08-101 章：一個聚落同時最多幾位英雄（奇蹟時代兩位）
+        Func<long, IReadOnlyCollection<string>>? houseGiven = null)
     {
         ArgumentNullException.ThrowIfNull(names);
         ArgumentNullException.ThrowIfNull(weekly);
@@ -115,7 +114,7 @@ internal static class DemoHumanLifecycle
         // ④ 第 07-1 章 b 節：代表人物卸任（老死、聚落無人）與補任。
         var entityAllocator = EntityIdAllocator.Restore(weekly.EntityIds);
         var (population, appointments, exits) = Representatives(outcome.Population, repDeaths, report, weekly.Sites, day, entityAllocator, names,
-            knowledge ?? DemoKnowledgeState.Initial, starvedReps, strongRule, disasterReps, heroDeeds, houseGiven, maxHeroes);
+            knowledge ?? DemoKnowledgeState.Initial, starvedReps, strongRule, disasterReps, heroDeeds, houseGiven);
 
         DemoPerf.Mark("生死：代表人物");
         var eventSums = outcome.Events.GroupBy(e => (e.Kind, e.SettlementId, e.BatchId)).ToDictionary(g => g.Key, g => g.Sum(e => e.Count));
@@ -237,7 +236,7 @@ internal static class DemoHumanLifecycle
             DemoWorldSites sites, int day, EntityIdAllocator ids, DemoNames names, DemoKnowledgeState knowledge,
             IReadOnlyList<DemoRepresentative> starved, Func<int, bool>? strongRule = null,
             IReadOnlyList<DemoRepresentative>? disasterVictims = null, IReadOnlySet<int>? heroDeeds = null,
-            Func<long, IReadOnlyCollection<string>>? houseGiven = null, int maxHeroes = 1)
+            Func<long, IReadOnlyCollection<string>>? houseGiven = null)
     {
         // 第 08-10k 節：世襲取名避開這一脈用過的名（沒給＝只避開父母的名）。
         IReadOnlyCollection<string> Avoid(DemoRepresentative parent) => houseGiven?.Invoke(parent.Id) ?? new[] { DemoNames.GivenOf(parent.Name) };
@@ -309,7 +308,7 @@ internal static class DemoHumanLifecycle
                 appointments.Add(person);
             }
             // 第 08-10i 章：上一週殺光地下城怪物的聚落出一位英雄（同時最多一位）。領袖有子女輩的成年人時一半機率是領袖的子女，否則是士兵出身。
-            if (heroDeeds?.Contains(settlement.Id) == true && here.Count(r => r.Role == DemoRepresentativeRole.Hero) < Math.Max(1, maxHeroes)) // 第 08-101 章：奇蹟時代兩位
+            if (heroDeeds?.Contains(settlement.Id) == true && !here.Any(r => r.Role == DemoRepresentativeRole.Hero))
             {
                 var able = adults.Where(g => Free(g) > 0 && DemoCohortDemography.AgeAt(g.BirthYear, day) < DemoSurvivalTempSettings.Current.ElderAgeYears).ToList();
                 if (able.Count > 0)

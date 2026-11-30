@@ -79,10 +79,11 @@ public static class DemoAges
 
     /// <summary>
     /// 【TEMP】第 08-101 章（使用者 2026-11-30 同意：舊時代各加特色）：烈日時代農田 −幾 %、持有聖地的信仰狂熱 +幾；
-    /// 霜雪時代遠征與獸潮行軍週數 ×幾 %、南北幾 % 的列海面結冰；混沌時代派系不滿累積到行動的週數 ×幾 %；奇蹟時代一個聚落最多幾位英雄。
+    /// 霜雪時代遠征與獸潮行軍週數 ×幾 %、南北幾 % 的列海面結冰；混沌時代派系不滿累積到行動的週數 ×幾 %；
+    /// 奇蹟時代立下事蹟時，幾格內另一個沒有英雄的聚落也出一位英雄（一個聚落同時只能有一位英雄，所以加在鄰近的聚落）。
     /// </summary>
     public const int TempSunFarmlandPercent = -20, TempSunHolyFervor = 15, TempFrostMarchPercent = 150, TempFrostIcePercent = 15,
-        TempChaosDiscontentPercent = 50, TempMiracleHeroes = 2;
+        TempChaosDiscontentPercent = 50, TempMiracleHeroReach = 6;
 
     /// <summary>【TEMP】霜雪時代每個食物來源的產量 −25%；奇蹟時代研究 ×150%、士兵等級 +1。</summary>
     public const int TempFrostSourcePercent = -25, TempMiracleResearchPercent = 150, TempMiracleSoldierLevels = 1;
@@ -318,8 +319,8 @@ public static class DemoAges
     /// <summary>第 08-101 章：派系的不滿累積幾週就行動（混沌時代減半）。</summary>
     public static int DiscontentWeeks(DemoAge? age, int weeks) => age == DemoAge.Chaos ? Math.Max(1, weeks * TempChaosDiscontentPercent / 100) : weeks;
 
-    /// <summary>第 08-101 章：一個聚落同時最多幾位在世的英雄（奇蹟時代兩位）。</summary>
-    public static int MaxHeroes(DemoAge? age) => age == DemoAge.Miracle ? TempMiracleHeroes : 1;
+    /// <summary>第 08-101 章：立下事蹟時，幾格內另一個聚落也受激勵出一位英雄（奇蹟時代 6 格；其他時代 0＝沒有）。</summary>
+    public static int HeroReach(DemoAge? age) => age == DemoAge.Miracle ? TempMiracleHeroReach : 0;
 
     /// <summary>研究速度（%）。</summary>
     public static int ResearchPercent(DemoAge age) => age == DemoAge.Miracle ? TempMiracleResearchPercent : 100;
