@@ -27,6 +27,7 @@ public partial class ObserverRoot
         column.AddThemeConstantOverride("separation", 6);
         _sagaPanel.AddChild(column);
         column.AddChild(new Label { Text = "史書（名稱可以點）" });
+        column.AddChild(SagaFilterRow()); // 第 08-86 章：分類篩選
         _sagaText = new RichTextLabel
         {
             BbcodeEnabled = true,
@@ -45,7 +46,7 @@ public partial class ObserverRoot
     {
         if (_sagaText is null || _rightView != RightView.Saga)
             return;
-        var key = ((object?)_world, DemoSettlementHistory.YearOfDay(_world.Snapshot().DaysElapsed));
+        var key = ((object?)_world, DemoSettlementHistory.YearOfDay(_world.Snapshot().DaysElapsed) * 16 + Array.IndexOf(SagaKinds, _sagaFilter ?? "") + 1);
         if (key == _sagaKey)
             return;
         _sagaKey = key;
@@ -76,6 +77,7 @@ public partial class ObserverRoot
     {
         var body = new List<string>();
         var volumes = new List<(string Title, int Paragraph)>();
+        var lastYear = "";
         foreach (var line in marked)
         {
             var plain = string.Concat(DemoSaga.Pieces(line).Select(p => p.Text));
@@ -112,12 +114,22 @@ public partial class ObserverRoot
             var year = System.Text.RegularExpressions.Regex.Match(code, "^　第 (\\d+) 年，");
             if (year.Success)
             {
+                // 第 08-86 章（使用者 2026-11-30：盡量視覺化）：每條大事前面一個分類圖示（顏色分類，CK3／EU4 的事件分類），可以只看某一類。
+                var (icon, iconColor, kind) = SagaKind(plain);
+                if (_sagaFilter is { } only && only != kind)
+                    continue;
                 var key = TempSagaKeyWords.Any(k => plain.Contains(k, StringComparison.Ordinal));
                 var text = code[year.Length..];
-                var mark = key ? $"[color={SagaGold}]◆[/color] " : "　";
+                var mark = (key ? $"[color={SagaGold}]◆[/color]" : "　") + $"[color={iconColor}]{icon}[/color] ";
                 var color = key ? SagaKey : SagaInk;
                 // 第 08-74 章（使用者 2026-11-29：粗體難以辨識）：重大事件不再整句粗體，只靠 ◆ 與深色字區分（CK3 史書也只強調名字、不整句加粗）。
-                body.Add($"{mark}[color={SagaYear}][b]第 {year.Groups[1].Value} 年[/b][/color]　[color={color}]{text}[/color]");
+                // 第 08-86 章：同一年只寫一次年份（小標），底下一條條是圖示＋大事。
+                if (year.Groups[1].Value != lastYear)
+                {
+                    lastYear = year.Groups[1].Value;
+                    body.Add($"[color={SagaYear}][b]第 {lastYear} 年[/b][/color]");
+                }
+                body.Add($"{mark}[color={color}]{text}[/color]");
                 continue;
             }
             var label = System.Text.RegularExpressions.Regex.Match(code, "^　([^：\\[]{1,8})：");
@@ -134,6 +146,54 @@ public partial class ObserverRoot
         _sagaVolumeParagraphs.Clear();
         _sagaVolumeParagraphs.AddRange(volumes.Select(v => v.Paragraph + (toc.Length > 0 ? 1 : 0)));
         return (toc.Length > 0 ? toc + "\n" : "") + string.Join("\n", body);
+    }
+
+    /// <summary>第 08-86 章：史書篩選的分類（null＝全部）。</summary>
+    private string? _sagaFilter;
+
+    private static readonly string[] SagaKinds = { "戰爭", "信仰", "天災", "怪物", "發展", "人物" };
+
+    /// <summary>第 08-86 章：一條大事的分類圖示、顏色、分類名（依內文關鍵字）。</summary>
+    internal static (string Icon, string Color, string Kind) SagaKind(string text) => text switch
+    {
+        _ when Has(text, "宣戰", "征服", "戰爭", "攻陷", "內戰", "獨立", "擊敗", "叛", "議和", "王軍", "圍城") => ("⚔", "#8a1c10", "戰爭"),
+        _ when Has(text, "信仰", "教派", "異端", "聖地", "改信", "祖靈") => ("✦", "#5b2a86", "信仰"),
+        _ when Has(text, "地震", "龍捲", "隕石", "洪水", "天災", "瘟疫", "飢荒", "餓死", "挨餓") => ("⚡", "#b35a00", "天災"),
+        _ when Has(text, "地下城", "怪物", "獸潮", "遠征", "討伐") => ("☠", "#5a1010", "怪物"),
+        _ when Has(text, "時代", "英雄", "傳說", "即位", "為王", "繼承", "篡", "家族", "出生", "去世", "過世") => ("★", "#8a6200", "人物"),
+        _ => ("▲", "#3c5a1e", "發展")
+    };
+
+    private static bool Has(string text, params string[] words) => words.Any(w => text.Contains(w, StringComparison.Ordinal));
+
+    /// <summary>第 08-86 章：史書頂端的分類小籤（全部＋六類；彩色圖示，按一下只看那一類）。</summary>
+    private Control SagaFilterRow()
+    {
+        var row = new HFlowContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        row.AddThemeConstantOverride("h_separation", 4);
+        void Add(string? kind, string icon, string color)
+        {
+            var button = new Button { Text = $"{icon} {kind ?? "全部"}", ToggleMode = true, ButtonPressed = _sagaFilter == kind, FocusMode = FocusModeEnum.None };
+            button.AddThemeColorOverride("font_color", new Color(color));
+            button.AddThemeColorOverride("font_pressed_color", new Color(color));
+            button.AddThemeColorOverride("font_hover_color", new Color(color));
+            button.Pressed += () =>
+            {
+                _sagaFilter = kind;
+                foreach (var other in row.GetChildren().OfType<Button>())
+                    other.SetPressedNoSignal(other == button);
+                _sagaKey = default;
+                RefreshSaga();
+            };
+            row.AddChild(button);
+        }
+        Add(null, "≡", "#2b1d10");
+        foreach (var kind in SagaKinds)
+        {
+            var (icon, color, _) = SagaKind(kind switch { "戰爭" => "戰爭", "信仰" => "信仰", "天災" => "天災", "怪物" => "怪物", "人物" => "英雄", _ => "" });
+            Add(kind, icon, color);
+        }
+        return row;
     }
 
     /// <summary>有連結標記的一行 → BBCode（正文的 [ 跳脫；連結寫成 [url=種類:編號]）。</summary>

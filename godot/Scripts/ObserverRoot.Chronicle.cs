@@ -207,6 +207,9 @@ public partial class ObserverRoot
             foreach (var entry in year.Entries.Where(ChronicleShows))
             {
                 text.Append(entry.IsWorld ? "◆ " : entry.Level == DemoChronicleLevel.Major ? "◇ " : "・");
+                // 第 08-86 章：每條前面一個彩色分類圖示（CK3／EU4 的事件分類）。
+                var (icon, color) = ChronicleIcon(entry.Category);
+                text.Append("[color=").Append(color).Append(']').Append(icon).Append("[/color] ");
                 if (entry.IsFollowUp && shownIds.Contains(entry.ParentEventId))
                     text.Append("　↳ ");
                 foreach (var segment in entry.Segments)
@@ -307,4 +310,17 @@ public partial class ObserverRoot
         GD.Print(string.Create(CultureInfo.InvariantCulture,
             $"WORLD_SIM_CHRONICLE_OK: Years={years} Major={visibleMajor} Folded=3 Expand=1 Normal=1 Category={founding} Link=1 Stats=1 CoreUnchanged=1"));
     }
+
+    /// <summary>第 08-86 章：編年史分類的圖示與顏色（同史書：⚔ 戰爭、✦ 信仰、⚡ 天災、☠ 怪物、★ 時代與人物、▲ 發展）。</summary>
+    private static (string Icon, string Color) ChronicleIcon(DemoChronicleCategory category) => category switch
+    {
+        DemoChronicleCategory.Realm => ("⚔", "#8a1c10"),
+        DemoChronicleCategory.Faith or DemoChronicleCategory.Culture => ("✦", "#5b2a86"),
+        DemoChronicleCategory.Disaster or DemoChronicleCategory.Famine or DemoChronicleCategory.Hunger => ("⚡", "#b35a00"),
+        DemoChronicleCategory.Wilds => ("☠", "#5a1010"),
+        DemoChronicleCategory.Era or DemoChronicleCategory.Representative => ("★", "#8a6200"),
+        DemoChronicleCategory.Ruin => ("✝", "#4a3f31"),
+        DemoChronicleCategory.Knowledge => ("✎", "#2a5a7a"),
+        _ => ("▲", "#3c5a1e")
+    };
 }
