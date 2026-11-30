@@ -294,6 +294,13 @@ public sealed partial class DemoObserverWorld
         // 第 08-32 章：建築——聚落存在、依編號排序、建築編號不重複且小於下一個編號、在建築表裡、耐久度與進度合法、庫存不為負。
         var buildings = state.TryGetProperty("Buildings", out var bd) && bd.ValueKind == JsonValueKind.Object
             ? bd.Deserialize<DemoBuildingsState>() ?? DemoBuildingsState.Empty : DemoBuildingsState.Empty;
+        // 第 08-93 章：修正前的存檔可能有小屋扣成負數（大宅壞掉時扣錯），讀檔時把負的小屋改由大宅抵（總數照舊），其他照常檢查。
+        if (buildings.Holdings is not null && buildings.Holdings.Any(h => h is not null && h.Dwellings < 0))
+            buildings = buildings with
+            {
+                Holdings = buildings.Holdings.Select(h => h is null || h.Dwellings >= 0 ? h!
+                    : h with { LargeDwellings = Math.Max(0, h.LargeDwellings + h.Dwellings), Dwellings = 0 }).ToList()
+            };
         // 第 08-93 章（平衡體檢：小地圖百年後存檔讀不回來）：拒絕時寫出是哪個聚落、哪一項不合法，才查得出原因。
         string? BadBuildings()
         {

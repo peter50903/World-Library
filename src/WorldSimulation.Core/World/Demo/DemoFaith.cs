@@ -429,7 +429,7 @@ public static class DemoFaiths
             int Near(int faithId) => living.Count(o => o.Id != shrine.Id && holders[o.Id] == faithId && DemoKnowledge.Distance(map, shrine, o) <= TempHolySpacing);
             // 第 08-93 章（平衡體檢：聖地每十年易手上千次，兩個信仰在聖地上每週翻來翻去）：握著聖地的信仰附近的信徒聚落也算守方，
             // 挑戰者附近的信徒聚落要比守方多才施壓——聖地跟著附近的信徒走，不會在五五波時每週易手。
-            var defenders = holder is { } held ? Near(held) : 0;
+            var defenders = holder is { } held ? Near(held) + 1 : 0; // 聖地自己也算一個守方（再減少來回易手）
             var best = claim.Where(f => f.Id != holder)
                 .Select(f => (Faith: f, Near: Near(f.Id)))
                 .Where(x => x.Near > defenders)
