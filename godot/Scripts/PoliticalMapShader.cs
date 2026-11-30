@@ -51,6 +51,9 @@ uniform sampler2D relief : filter_linear, repeat_disable;
 uniform float relief_ready = 0.0;
 // 第 08-66 章：紙地圖的素材（羊皮紙、墨線圖案）到了才切紙地圖；有寫實材質、還沒有紙地圖素材時，遠看也是寫實地形（文明帝國的做法）。
 uniform float paper_ready = 0.0;
+// 第 08-99b 章（地形第 4 步）：紙地圖的羊皮紙底、墨線圖案表（白底 4×4：第 1 列山脈、第 2 列山峰、第 3 列丘陵、第 4 列樹叢）。
+uniform sampler2D tex_paper : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D tex_ink : source_color, filter_linear_mipmap, repeat_disable;
 // 第 08-83 章：河流距離場（R＝到河道中心的距離÷0.75 格、G＝半寬÷0.4 格；G＝0 是沒有河）。
 uniform sampler2D river_field : filter_linear, repeat_disable;
 uniform float river_ready = 0.0;
@@ -164,6 +167,50 @@ vec3 tex_notile(sampler2D s, vec2 uv) {
 	vec3 a = textureGrad(s, uv + sin(vec2(3.0, 7.0) * i), dx, dy).rgb;
 	vec3 b = textureGrad(s, uv + sin(vec2(3.0, 7.0) * (i + 1.0)), dx, dy).rgb;
 	return mix(a, b, smoothstep(0.2, 0.8, f - 0.1 * dot(a - b, vec3(1.0))));
+}
+
+// 第 08-99b 章：圖案表的一格蓋在紙上（g＝圖案格座標、id＝第幾格、f＝格內位置、off＝錯開、row＝哪一列；白底，回傳要乘上去的顏色）。
+// 導數在分支外先算好（分支裡取導數在 GLSL 沒有定義）。
+vec3 ink_stamp(vec2 gx, vec2 gy, vec2 id, vec2 f, vec2 off, float row, float scale) {
+	float variant = floor(hash(id + vec2(row * 3.1, 1.7)) * 4.0);
+	vec2 local = (f - 0.5 - off) / scale + 0.5;
+	if (local.x < 0.0 || local.x > 1.0 || local.y < 0.0 || local.y > 1.0)
+		return vec3(1.0);
+	vec2 uv = (vec2(variant, row) + local) / 4.0;
+	return textureGrad(tex_ink, uv, gx / (4.0 * scale), gy / (4.0 * scale)).rgb;
+}
+
+// 第 08-99b 章：紙地圖的圖案——丘陵每 2 格一個（高的畫山峰、最高的畫山脈），森林每 2.5 格一叢（將近一半空著）；看圖案中心那一格的地形。
+// 第一版每格一個，遠看變成一格一格的小點（像方格紙），改成大而疏的圖案（CK3 紙地圖的山與樹是一個個手繪的大圖案）。
+vec3 paper_glyphs(vec2 c) {
+	vec3 m = vec3(1.0);
+	{
+		float density = 0.5;
+		vec2 g = c * density;
+		vec2 gx = dFdx(g);
+		vec2 gy = dFdy(g);
+		vec2 id = floor(g);
+		vec2 f = fract(g);
+		vec2 off = (vec2(hash(id + 5.3), hash(id + 9.1)) - 0.5) * 0.30;
+		ivec2 at = ivec2(clamp((id + 0.5 + off) / density, vec2(0.0), grid - 1.0));
+		if (int(texelFetch(land, at, 0).r * 255.0 + 0.5) == 3) {
+			float rel = relief_ready > 0.5 ? texelFetch(relief, at, 0).r : 0.3;
+			m *= ink_stamp(gx, gy, id, f, off, rel >= 0.72 ? 0.0 : (rel >= 0.45 ? 1.0 : 2.0), 0.95);
+		}
+	}
+	{
+		float density = 0.4;
+		vec2 g = c * density + vec2(0.37, 0.61);
+		vec2 gx = dFdx(g);
+		vec2 gy = dFdy(g);
+		vec2 id = floor(g);
+		vec2 f = fract(g);
+		vec2 off = (vec2(hash(id + 2.9), hash(id + 6.4)) - 0.5) * 0.30;
+		ivec2 at = ivec2(clamp((id + 0.5 + off - vec2(0.37, 0.61)) / density, vec2(0.0), grid - 1.0));
+		if (int(texelFetch(land, at, 0).r * 255.0 + 0.5) == 1 && hash(id + 2.2) > 0.40)
+			m *= ink_stamp(gx, gy, id, f, off, 3.0, 0.90);
+	}
+	return m;
 }
 
 // 第 08-59 章：某一點的地形權重（x＝丘陵、y＝森林；四格平滑加權，只算陸地）——森林往右下投的影子要在偏移的位置再算一次。
@@ -400,14 +447,23 @@ void fragment() {
 	float pband = (1.0 - smoothstep(realm_w, realm_w + clamp(cell_px * 1.4, 3.0, 9.0), dg)) * has_fill;
 	// 第 08-53 章：紙地圖的勢力色濃一點（CK3 遠看只剩獨立勢力，一塊一塊清楚），邊界色帶再加深。
 	vec3 pcol = mix(parch, fill.rgb, (politics > 0.01 ? 1.0 : 0.0) * has_fill * (0.50 + 0.30 * pband));
-	vec3 pm = mountain_glyph(cell, 0.6);
-	pcol = mix(pcol, pcol * 1.08, hmask * pm.x * (pm.y > 0.5 ? 1.0 : 0.0));
-	pcol = mix(pcol, pcol * 0.86, hmask * pm.x * (pm.y > 0.5 ? 0.0 : 1.0));
-	pcol = mix(pcol, vec3(0.30, 0.23, 0.16), hmask * pm.z * 0.85);
-	vec2 ptree = paper_tree(cell, 0.9);
-	float tmask = smoothstep(0.45, 0.70, forest) * (1.0 - hmask);
-	pcol = mix(pcol, pcol * vec3(0.86, 0.93, 0.80), tmask * ptree.y);
-	pcol = mix(pcol, vec3(0.24, 0.27, 0.17), tmask * ptree.x * 0.75);
+	if (paper_ready > 0.5) {
+		// 第 08-99b 章：羊皮紙素材當底（一張貼 10 格），勢力色是乘上去的水彩（紙紋透出來），山、丘、樹叢蓋墨線圖案。
+		vec3 ptex = tex_notile(tex_paper, cell / 10.0);
+		ptex = mix(ptex, ptex * vec3(0.90, 0.96, 0.86), fmask * 0.35);
+		float pamount = (politics > 0.01 ? 1.0 : 0.0) * has_fill * (0.45 + 0.30 * pband);
+		pcol = mix(ptex, ptex * clamp(fill.rgb / max(luma(fill.rgb), 0.08), 0.0, 1.6) * 0.92, pamount);
+		pcol *= paper_glyphs(cell);
+	} else {
+		vec3 pm = mountain_glyph(cell, 0.6);
+		pcol = mix(pcol, pcol * 1.08, hmask * pm.x * (pm.y > 0.5 ? 1.0 : 0.0));
+		pcol = mix(pcol, pcol * 0.86, hmask * pm.x * (pm.y > 0.5 ? 0.0 : 1.0));
+		pcol = mix(pcol, vec3(0.30, 0.23, 0.16), hmask * pm.z * 0.85);
+		vec2 ptree = paper_tree(cell, 0.9);
+		float tmask = smoothstep(0.45, 0.70, forest) * (1.0 - hmask);
+		pcol = mix(pcol, pcol * vec3(0.86, 0.93, 0.80), tmask * ptree.y);
+		pcol = mix(pcol, vec3(0.24, 0.27, 0.17), tmask * ptree.x * 0.75);
+	}
 	col = mix(col, pcol, paper);
 
 	// 第 08-83 章：河流畫進地面——源頭細、下游寬，水色與水面細紋和海同一組，兩岸一圈濕土色；海上不畫（河口融進海）。

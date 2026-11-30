@@ -40,6 +40,10 @@ public static class ArtAssets
     public const string MapSnow = "res://assets/map/terrain_snow.png";
     public const string MapSand = "res://assets/map/terrain_sand.png";
 
+    /// <summary>第 08-99b 章（地形第 4 步）：遠看紙地圖的羊皮紙底（縮成 512×512）、墨線圖案表（白底 4×4）。</summary>
+    public const string MapPaper = "res://assets/map/paper_parchment.png";
+    public const string MapInk = "res://assets/map/paper_ink_glyphs.png";
+
     /// <summary>第 08-67 章：地圖上的船（第 08-99 章交件；缺少時畫帆船剪影）。</summary>
     public const string MapShip = "res://assets/map/ship.png";
 

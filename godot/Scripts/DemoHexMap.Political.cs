@@ -174,6 +174,15 @@ public partial class DemoHexMap
             _politicalMaterial.SetShaderParameter("tex_sand", sand);
             _politicalMaterial.SetShaderParameter("rock_ready", 1f);
         }
+        // 第 08-99b 章（地形第 4 步）：羊皮紙與墨線圖案都讀得到才切紙地圖（遠看）。
+        var paper = MipTexture(ArtAssets.MapPaper);
+        var ink = MipTexture(ArtAssets.MapInk);
+        if (paper is not null && ink is not null)
+        {
+            _politicalMaterial.SetShaderParameter("tex_paper", paper);
+            _politicalMaterial.SetShaderParameter("tex_ink", ink);
+            _politicalMaterial.SetShaderParameter("paper_ready", 1f);
+        }
     }
 
     /// <summary>第 08-59 章：讀貼圖並產生縮小版（mipmap）——遠一點看時取平均色，不會閃爍、出現摩爾紋。</summary>
