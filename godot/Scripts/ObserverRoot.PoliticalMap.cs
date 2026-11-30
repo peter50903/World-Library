@@ -331,6 +331,17 @@ public partial class ObserverRoot
             _hexMap.ZoomToCell(world.Map.GetCell(floe.Column, Math.Min(world.Map.Rows - 1, floe.Row + 3)), 30f);
             await Shot("23_frost_mid");
         }
+        // 第 08-102 章：帝國的地圖樣式——有帝國就拍真的；沒有就把土地最多的勢力暫時畫成帝國（只改這張截圖，看樣式用）。
+        var realmLands = world.RealmLands();
+        if ((world.EmpireHead ?? DemoUnification.Hegemon(realmLands)) is { } lord && world.Sites.Settlements.FirstOrDefault(s => s.Id == lord) is { } throneSite)
+        {
+            _hexMap.Empire = lord;
+            GD.Print($"WORLD_SIM_MAP_SHOT: Empire={throneSite.Name} Real={world.EmpireHead is not null} Share={DemoUnification.SharePercent(realmLands, lord)}%");
+            _hexMap.ShowWholeWorld();
+            await Shot("24_empire_far");
+            _hexMap.ZoomToCell(world.Map.GetCell(throneSite.Column, throneSite.Row), 30f);
+            await Shot("25_empire_mid");
+        }
         GD.Print("WORLD_SIM_MAP_SHOT_OK");
         GetTree().Quit();
     }
