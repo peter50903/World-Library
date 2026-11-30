@@ -34,7 +34,7 @@ public static class ArtAssets
     public const string MapForest = "res://assets/map/terrain_forest.png";
     public const string MapWater = "res://assets/map/water_detail.png";
 
-    /// <summary>第 08-67 章：地圖上的船（MAP_SHIP 待製作；沒到之前畫帆船剪影）。</summary>
+    /// <summary>第 08-67 章：地圖上的船（第 08-99 章交件；缺少時畫帆船剪影）。</summary>
     public const string MapShip = "res://assets/map/ship.png";
 
     public static string TechDomainIcon(string domain) => $"res://assets/icons/tech_{domain.ToLowerInvariant()}.png";

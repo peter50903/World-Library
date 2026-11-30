@@ -12,7 +12,7 @@ namespace WorldSimulation.GodotClient;
 /// <item>暢通的航線上有船來回航行；被封鎖的航線上沒有船（照舊畫紅線與叉）；</item>
 /// <item>遠征隔海時，行軍的棋子換成船（<see cref="DrawShip"/>）。</item>
 /// </list>
-/// 中距離以上、勢力與地形模式才畫。船的素材（MAP_SHIP）沒到之前畫簡單的帆船剪影。只改畫面。
+/// 中距離以上、勢力與地形模式才畫。第 08-99 章起用船的素材（MAP_SHIP），小旗染勢力色；素材缺少時畫簡單的帆船剪影。只改畫面。
 /// </summary>
 public partial class DemoHexMap
 {
@@ -27,6 +27,9 @@ public partial class DemoHexMap
 
     /// <summary>【TEMP】第 08-67 章：船的高度（像素）、航線上的船走完一趟幾毫秒。</summary>
     private const float TempShipHeight = 26f;
+
+    /// <summary>【TEMP】第 08-99 章：船的素材上小旗的位置（占圖寬高的比例：旗桿 x、上緣 y、旗尖 x、旗尖 y、下緣 y）。</summary>
+    private static readonly float[] TempShipFlag = { 0.461f, 0.08f, 0.585f, 0.105f, 0.128f };
     private const ulong TempShipVoyageMs = 9000;
 
     private Color FlagOf(int settlementId)
@@ -106,7 +109,12 @@ public partial class DemoHexMap
         {
             var size = new Vector2(h * art.GetWidth() / Math.Max(1, art.GetHeight()), h);
             DrawSetTransform(foot, 0f, new Vector2(faceLeft ? -1f : 1f, 1f));
-            DrawTextureRect(art, new Rect2(new Vector2(-size.X / 2f, -size.Y), size), false);
+            var corner = new Vector2(-size.X / 2f, -size.Y);
+            DrawTextureRect(art, new Rect2(corner, size), false);
+            // 第 08-99 章：桅杆頂的小旗染勢力色（素材的旗是白的；位置照素材量的）。
+            Vector2 A(float x, float y) => corner + new Vector2(x * size.X, y * size.Y);
+            DrawColoredPolygon(new[] { A(TempShipFlag[0], TempShipFlag[1]), A(TempShipFlag[2], TempShipFlag[3]), A(TempShipFlag[0], TempShipFlag[4]) },
+                new Color(flag, 0.92f));
             DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
             return;
         }
