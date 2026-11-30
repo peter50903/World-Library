@@ -6,7 +6,7 @@ namespace WorldSimulation.ObserverCli;
 
 /// <summary>
 /// 第 08-10a 章 V0：世界變化報告。普通世界（人類採集）每 10 年列出新建／遺跡、等級升降、技術首創與傳入、
-/// 開墾、家系數與重大事件數，最後列第一項技術與開拓時代的年份。只讀世界，不改規則。
+/// 開墾、家系數與重大事件數，最後列第一項技術與文明踏出第一步的年份。只讀世界，不改規則。
 /// 用法：--change-report [--seed N | --seeds a,b,c] [--years 100] [--map small|medium|large]
 /// </summary>
 public static class ChangeReport

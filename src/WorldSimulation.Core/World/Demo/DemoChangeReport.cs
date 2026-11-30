@@ -36,9 +36,9 @@ public sealed record DemoChangeDecade(
 
     public string Describe()
         => $"第 {FromYear}～{ToYear} 年｜重大 {Major}（建村 {Founded}、遺跡 {Ruined}、升村莊 {TierUps}、降級 {TierDowns}、"
-           + $"技術首創 {FirstLearned}、開墾 {Farmland}、時代 {EraChanges}、文化分化 {CultureSplits}、創立信仰 {FaithsFounded}、天災 {Disasters}）｜傳入 {SpreadLearned}｜獸襲 {BeastAttacks}"
+           + $"技術首創 {FirstLearned}、開墾 {Farmland}、里程碑 {EraChanges}、文化分化 {CultureSplits}、創立信仰 {FaithsFounded}、天災 {Disasters}）｜傳入 {SpreadLearned}｜獸襲 {BeastAttacks}"
            + $"｜期末 人口 {Population}、有人聚落 {LivingSettlements}、村莊 {Villages}（城鎮以上 {Towns}、最大聚落 {LargestPopulation} 人）、家系 {Lineages}（最大 {LargestLineage} 聚落）、文化 {Cultures}、信仰 {Faiths}"
-           + $"｜{DemoKnowledge.EraName(Era)}";
+           + $"｜{DemoKnowledge.MilestoneName(Era)}"; // 第 08-97 章：沒有紀元
 }
 
 /// <summary>第 08-10a 章 V0：逐年觀察世界、每 10 年結算一段 <see cref="DemoChangeDecade"/>。</summary>
@@ -216,6 +216,6 @@ public sealed class DemoChangeTracker
         var stats = full.Count == 0 ? "（不足 10 年）"
             : string.Create(System.Globalization.CultureInfo.InvariantCulture,
                 $"平均 {full.Average(d => d.Major):F1}、最少 {full.Min(d => d.Major)}");
-        return $"總結：第一項技術 {Year(FirstTechnologyYear)}｜開拓時代 {Year(PioneerEraYear)}｜每 10 年重大事件 {stats}";
+        return $"總結：第一項技術 {Year(FirstTechnologyYear)}｜文明踏出第一步 {Year(PioneerEraYear)}｜每 10 年重大事件 {stats}";
     }
 }
