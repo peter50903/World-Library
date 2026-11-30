@@ -109,6 +109,7 @@ public sealed record DemoSettlementChronicle(
             or DemoSettlementEventKind.MonsterRaid or DemoSettlementEventKind.MonsterHunt or DemoSettlementEventKind.MonsterSwarm
             or DemoSettlementEventKind.ExpeditionSetOut or DemoSettlementEventKind.SwarmSetOut or DemoSettlementEventKind.ExpeditionReturned // 第 08-50 章
             or DemoSettlementEventKind.DemonRealmRose or DemoSettlementEventKind.DemonRealmFell or DemoSettlementEventKind.DemonOccupied // 第 08-96 章
+            or DemoSettlementEventKind.EmpireProclaimed or DemoSettlementEventKind.EmpireFell // 第 08-98 章
             or DemoSettlementEventKind.VassalJoined or DemoSettlementEventKind.SecessionArmed or DemoSettlementEventKind.SecessionPeaceful
             or DemoSettlementEventKind.Independence or DemoSettlementEventKind.SecessionFailed or DemoSettlementEventKind.FactionJoined
             or DemoSettlementEventKind.WarDeclared or DemoSettlementEventKind.Conquered or DemoSettlementEventKind.WarEnded
@@ -130,7 +131,8 @@ public sealed record DemoSettlementChronicle(
                 DemoSettlementEventKind.MiningBegan or DemoSettlementEventKind.OreExhausted => DemoPlayerDetail.Clean(e.Cause), // 第 08-16 章第 14 節
                 DemoSettlementEventKind.MonsterRaid or DemoSettlementEventKind.MonsterHunt or DemoSettlementEventKind.MonsterSwarm
                     or DemoSettlementEventKind.ExpeditionSetOut or DemoSettlementEventKind.SwarmSetOut or DemoSettlementEventKind.ExpeditionReturned
-                    or DemoSettlementEventKind.DemonRealmRose or DemoSettlementEventKind.DemonRealmFell or DemoSettlementEventKind.DemonOccupied => DemoPlayerDetail.Clean(e.Cause), // 第 12-2、08-50、08-96 章
+                    or DemoSettlementEventKind.DemonRealmRose or DemoSettlementEventKind.DemonRealmFell or DemoSettlementEventKind.DemonOccupied
+                    or DemoSettlementEventKind.EmpireProclaimed or DemoSettlementEventKind.EmpireFell => DemoPlayerDetail.Clean(e.Cause), // 第 12-2、08-50、08-96、08-98 章
                 DemoSettlementEventKind.VassalJoined or DemoSettlementEventKind.SecessionArmed or DemoSettlementEventKind.SecessionPeaceful
                     or DemoSettlementEventKind.Independence or DemoSettlementEventKind.SecessionFailed or DemoSettlementEventKind.FactionJoined
                     or DemoSettlementEventKind.WarDeclared or DemoSettlementEventKind.Conquered or DemoSettlementEventKind.WarEnded

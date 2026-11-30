@@ -667,7 +667,7 @@ public sealed partial class DemoObserverWorld
                 tech => DemoTechCatalog.All.Any(n => n.Id == tech) && _knowledge.Knows(id, DemoTechnology.Of(tech)),
                 _demography.Representatives.Any(r => r.Role == DemoRepresentativeRole.Hero && r.SettlementId == id), // 第 08-10i 章：英雄在世，士兵等級 +1
                 DemoAges.SoldierLevels(AgeAtWeek(checked(CommittedWeeks + 1))), // 第 08-6c 章：奇蹟時代士兵 +1
-                BuildingBonus(id).SoldierPercent); // 第 08-37 章：兵營、靶場、馬廄
+                BuildingBonus(id).SoldierPercent + DemoAges.SoldierPercent(AgeAtWeek(checked(CommittedWeeks + 1)))); // 第 08-37 章：兵營、靶場、馬廄；第 08-98 章：征服時代士兵 +50%
         };
     }
 
@@ -697,7 +697,8 @@ public sealed partial class DemoObserverWorld
             HolyKeeperOf = culture.Faith.KeeperOf, // 第 08-94 章：聖地的持有信仰
             HolySiteOpen = culture.Faith.HolySiteOpen, // 第 08-94 章：這個百年還沒打過
             Defense = Defense, // 第 08-34 章：圍城週數依城牆增減
-            Map = Map // 第 08-45 章：行軍
+            Map = Map, // 第 08-45 章：行軍
+            Hegemon = Hegemon() // 第 08-98 章：征服時代的霸主
         };
     }
 
@@ -836,7 +837,9 @@ public sealed partial class DemoObserverWorld
             _monsterFold = new DemoMonsters.Fold
             {
                 // 第 12-2j 章黑暗時代、第 08-95 章魔物時代：怪物繁衍加倍
+                // 第 08-98 章：征服時代怪物繁衍減半（每兩週只算一週）。
                 SurgeWeeks = (a, b) => DemoAges.WeeksIn(_rng, _ageChanges, DemoAge.Dark, a, b) + DemoAges.WeeksIn(_rng, _ageChanges, DemoAge.Monster, a, b)
+                    - DemoAges.WeeksIn(_rng, _ageChanges, DemoAge.Conquest, a, b) / 2
             };
             foreach (var e in _earlierEvents)
                 _monsterFold.Apply(e, At);
@@ -892,8 +895,23 @@ public sealed partial class DemoObserverWorld
         var leaders = Leaders();
         return DemoRealms.Odds(war, WarStatus(war), Realms(), _sites, id => _population.GetValueOrDefault(id),
             id => leaders.GetValueOrDefault(id)?.Traits ?? DemoTrait.None, Map,
-            id => _demography?.Representatives.FirstOrDefault(r => r.Role == DemoRepresentativeRole.Hero && r.SettlementId == id)?.Name, Defense);
+            id => _demography?.Representatives.FirstOrDefault(r => r.Role == DemoRepresentativeRole.Hero && r.SettlementId == id)?.Name, Defense,
+            Hegemon() ?? 0); // 第 08-98 章：征服時代的霸主
     }
+
+    /// <summary>第 08-98 章：每個勢力（頂層聚落）的土地格數（有人聚落的勢力範圍；附庸算上級的）。</summary>
+    public IReadOnlyDictionary<int, int> RealmLands()
+    {
+        var living = _sites.Settlements.Where(s => !s.IsRuin && _population.GetValueOrDefault(s.Id) > 0).Select(s => s.Id).ToHashSet();
+        return DemoUnification.Lands(Territory(), Realms().Liege, living.Contains);
+    }
+
+    /// <summary>第 08-98 章：征服時代的霸主（土地最多的勢力；不是征服時代、或沒有勢力＝null）。</summary>
+    public int? Hegemon()
+        => _demography is null || AgeAtWeek(checked(CommittedWeeks + 1)) != DemoAge.Conquest ? null : DemoUnification.Hegemon(RealmLands());
+
+    /// <summary>第 08-98 章：大一統的帝國（頂層聚落；沒有＝null）。</summary>
+    public int? EmpireHead => Realms().EmpireHead;
 
     /// <summary>第 08-42 章：地下城在不在海上（地圖不變，算一次就記住）。</summary>
     private readonly Dictionary<long, bool> _seaDungeon = new();
@@ -971,7 +989,8 @@ public sealed partial class DemoObserverWorld
             var natural = _demography is null || _knowledge.Era == DemoEra.Hope || !laws.Disasters
                 ? (IReadOnlyDictionary<int, DemoDisasterStrike>)new Dictionary<int, DemoDisasterStrike>()
                 : DemoDisasters.Roll(checked(CommittedWeeks + 1), _knowledge.Era, WorldPopulation, Map, _sites,
-                    _sites.Settlements.Where(s => !s.IsRuin && _population.GetValueOrDefault(s.Id) > 0).Select(s => s.Id), _rng);
+                    _sites.Settlements.Where(s => !s.IsRuin && _population.GetValueOrDefault(s.Id) > 0).Select(s => s.Id), _rng,
+                    DemoAges.DisasterPercent(AgeAtWeek(checked(CommittedWeeks + 1)))); // 第 08-98 章：征服時代天災減半
             // 第 12-2 章：地下城的怪物襲擊與聚落討伐（天災優先；與天災同一欄週帳）。
             var nestsNow = _demography is null || _knowledge.Era == DemoEra.Hope || !laws.Monsters ? Array.Empty<DemoMonsterNest>() : MonsterNests(CommittedWeeks);
             // 第 08-96 章：本週開始時的魔王國（王座、成員地下城）。
@@ -1006,7 +1025,8 @@ public sealed partial class DemoObserverWorld
                 var battles = DemoRealms.Battles(checked(CommittedWeeks + 1), Realms(), _sites, id => _population.GetValueOrDefault(id), strikes.Keys.ToHashSet(), _rng,
                     id => leadersNow.GetValueOrDefault(id)?.Traits ?? DemoTrait.None, Map, // 第 08-22b 章：地形
                     id => _demography.Representatives.FirstOrDefault(r => r.Role == DemoRepresentativeRole.Hero && r.SettlementId == id)?.Name, // 第 08-22f 章：英雄帶兵
-                    Defense); // 第 08-34 章：城牆
+                    Defense, // 第 08-34 章：城牆
+                    Hegemon() ?? 0); // 第 08-98 章：征服時代的霸主
                 if (battles.Count > 0)
                     strikes = strikes.Concat(battles).ToDictionary(kv => kv.Key, kv => kv.Value);
             }
@@ -1076,7 +1096,8 @@ public sealed partial class DemoObserverWorld
                     DemoEnvironment.ExhaustedOre(_wildlife.Spells, report.Week), // 第 08-16 章第 14 節：挖空的礦脈不算
                     DemoAges.ResearchPercent(AgeAtWeek(report.Week)), // 第 08-6c 章：奇蹟時代研究加快
                     WithBuildingResearch(LeaderResearch(lifecycle.Population.Representatives)), // 第 08-22c 章：領袖的聰慧、遲鈍、賢者；第 08-37 章：學府
-                    VassalCounts()); // 第 08-24 章：有臣屬的勢力才研究王權
+                    VassalCounts(), // 第 08-24 章：有臣屬的勢力才研究王權
+                    DemoAges.OreRange(AgeAtWeek(report.Week))); // 第 08-98 章：征服時代找礦範圍 +1
                 DemoPerf.Mark("知識");
                 // 第 08-6 章 c 節：已習得農耕的聚落開墾相鄰草原（開墾完成的事件接在知識事件之後）。
                 var landNextId = checked(nextId + learned.Count);
@@ -1143,6 +1164,19 @@ public sealed partial class DemoObserverWorld
                         DemoTerritory.NaturalLieges(lifecycle.Outcome.Sites, id => ChronicleOf(id).Tier), _rng, laws.Rebellions,
                         checked(landNextId + cleared.Count + split.Count + faithEvents.Count + environmentEvents.Count + monsterEvents.Count),
                         conquestEra: knowledge.Era == DemoEra.Conquest, wars: laws.Wars, cityWars: true); // 第 08-19e 章：征服時代的王國戰爭
+                // 第 08-98 章：征服時代的天下歸心、一統稱帝；帝國分崩離析（接在勢力事件之後，同一串編號）。
+                if (_knowledge.Era != DemoEra.Hope && (Realms().EmpireHead is not null || AgeAtWeek(report.Week) == DemoAge.Conquest))
+                {
+                    var livingNow = lifecycle.Outcome.Sites.Settlements.Where(x => !x.IsRuin && lifecycle.Population.ResidentsOf(x.Id) > 0).Select(x => x.Id).ToHashSet();
+                    var touched = realmEvents.Select(e => e.SettlementId)
+                        .Concat(realmEvents.Where(e => e.Kind is DemoSettlementEventKind.VassalJoined or DemoSettlementEventKind.Conquered or DemoSettlementEventKind.WarDeclared)
+                            .Select(e => (int)e.Count))
+                        .ToHashSet();
+                    var unify = DemoUnification.Advance(report.Week, report.WorldTime, DemoAges.Schedule(_rng, _ageChanges, report.Week)[^1], Realms(), RealmLands(),
+                        lifecycle.Outcome.Sites, livingNow.Contains, touched, checked(landNextId + cleared.Count + split.Count + faithEvents.Count + environmentEvents.Count + monsterEvents.Count + realmEvents.Count));
+                    if (unify.Count > 0)
+                        realmEvents = realmEvents.Concat(unify).ToList();
+                }
                 // 第 08-19d 章：第一個王國成立（文明里程碑；第 08-97 章起不叫紀元）（接在最後）。
                 var eraEvents = new List<DemoSettlementEvent>();
                 if (knowledge.Era == DemoEra.Pioneer)

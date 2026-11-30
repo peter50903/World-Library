@@ -240,7 +240,7 @@ public static partial class DemoRealms
     /// <summary>本週征服戰爭的交戰（攻方首都與戰爭目標；開戰的下一週起）。</summary>
     private static void ConquestBattles(int week, Fold fold, DemoWorldSites sites, Func<int, long> residents, IReadOnlySet<int> taken, RngRegistry rng,
         Dictionary<int, DemoDisasterStrike> strikes, Func<int, DemoTrait>? temper = null, DemoHexWorld? map = null, Func<int, string?>? heroOf = null,
-        Func<int, DemoDefense>? defense = null)
+        Func<int, DemoDefense>? defense = null, int hegemon = 0)
     {
         if (fold.Wars.Count == 0)
             return;
@@ -279,6 +279,11 @@ public static partial class DemoRealms
             var defendHero = heroOf?.Invoke(besieged);
             var attackBoost = attackHero is null ? 100 : TempHeroBattlePercent;
             var defendBoost = defendHero is null ? 100 : TempHeroBattlePercent;
+            // 第 08-98 章：征服時代的霸主交戰造成的死傷較多。
+            if (hegemon != 0 && w.AttackerId == hegemon)
+                attackBoost = attackBoost * DemoUnification.TempHegemonBattlePercent / 100;
+            if (hegemon != 0 && Top(besieged, fold.Liege) == hegemon)
+                defendBoost = defendBoost * DemoUnification.TempHegemonBattlePercent / 100;
             // 第 08-34 章：戰爭目標的城牆讓攻方造成的死傷變少。
             var walls = defense?.Invoke(besieged) ?? new DemoDefense(0, false, 100, 0, 0, null);
             if (walls.Wall is not null)
@@ -364,6 +369,10 @@ public static partial class DemoRealms
         var tops = living.ToDictionary(id => id, id => Top(id, lieges));
         int Distance(int a, int b) => DemoHexWorld.Distance(new DemoCellRef(byId[a].Column, byId[a].Row), new DemoCellRef(byId[b].Column, byId[b].Row));
         bool Struggling(int top) => fold.Struggles.Values.Any(s => s.LiegeId == top || tops.GetValueOrDefault(s.LiegeId) == top);
+        // 第 08-98 章：征服時代宣戰機率加倍、停戰期減半；霸主兵力只要跟對方一樣就出兵、對方兵力差三倍就不戰而降。
+        var age = ctx.AgeOfWeek?.Invoke(week) ?? DemoAge.Hope;
+        var conquestAge = age == DemoAge.Conquest;
+        var truceWeek = conquestAge ? week + TempConquestTruceWeeks / 2 : week;
         foreach (var king in living.Where(id => !lieges.ContainsKey(id) && week % TempConquestCheckWeeks == id % TempConquestCheckWeeks))
         {
             if (fighting.Contains(king) || busy.Contains(king) || ctx.Tier(king) < TempKingdomTier || Struggling(king))
@@ -373,10 +382,13 @@ public static partial class DemoRealms
             // 第 08-10g 章：領袖的性格——謹慎的要有更大的兵力優勢才出兵；好戰的更常出兵。
             var temper = ctx.Leader?.Invoke(fold.Seat(king))?.Traits ?? DemoTrait.None;
             var need = DemoTraits.Has(temper, DemoTrait.Cautious) ? DemoTraits.TempCautiousStrengthPercent : TempConquestStrengthPercent;
+            var hegemon = conquestAge && ctx.Hegemon == king;
+            if (hegemon)
+                need = Math.Min(need, DemoUnification.TempHegemonNeedPercent);
             // 每個鄰近勢力取離本國最近的聚落當戰爭目標；只挑打得贏的（兵力至少 120%），最近的先。
             var pick = living.Where(t => tops[t] != king && !fighting.Contains(tops[t]) && !busy.Contains(t) && !busy.Contains(tops[t])
                     && fold.StruggleOf(t) is null && !Struggling(tops[t])
-                    && (DemoTraits.Has(temper, DemoTrait.Deceitful) || !fold.WarTruce(king, tops[t], week))) // 第 08-10h 章：狡詐的不理會停戰
+                    && (DemoTraits.Has(temper, DemoTrait.Deceitful) || !fold.WarTruce(king, tops[t], truceWeek))) // 第 08-10h 章：狡詐的不理會停戰
                 .Select(t => (Target: t, Defender: tops[t], Distance: members.Min(m => Distance(m, t))))
                 .Where(x => x.Distance <= TempConquestReach)
                 .GroupBy(x => x.Defender)
@@ -387,7 +399,7 @@ public static partial class DemoRealms
                 .Select(x => ((int, int, long)?)(x.Target, x.Defender, x.Army)).FirstOrDefault();
             // 第 08-22e 章：收復失地優先（兵力要求較低）。
             var regain = living.Where(t => fold.LostBy(t, week) == king && tops[t] != king && !fighting.Contains(tops[t]) && !busy.Contains(t) && !busy.Contains(tops[t])
-                    && fold.StruggleOf(t) is null && !Struggling(tops[t]) && (DemoTraits.Has(temper, DemoTrait.Deceitful) || !fold.WarTruce(king, tops[t], week)))
+                    && fold.StruggleOf(t) is null && !Struggling(tops[t]) && (DemoTraits.Has(temper, DemoTrait.Deceitful) || !fold.WarTruce(king, tops[t], truceWeek)))
                 .Select(t => (Target: t, Defender: tops[t], Distance: members.Min(m => Distance(m, t))))
                 .Where(x => x.Distance <= TempConquestReach)
                 .Select(x => (x.Target, x.Defender, x.Distance, Army: RealmArmy(x.Defender, lieges, living, id => ctx.KnownResidents(king, id))))
@@ -402,7 +414,7 @@ public static partial class DemoRealms
                     && (ctx.HolySiteOpen?.Invoke(shrine, week) ?? true) // 第 08-94 章：每座聖地每 100 年只能被打一次
                     && !fighting.Contains(tops[shrine]) && !busy.Contains(shrine) && !busy.Contains(tops[shrine])
                     && fold.StruggleOf(shrine) is null && !Struggling(tops[shrine])
-                    && (DemoTraits.Has(temper, DemoTrait.Deceitful) || !fold.WarTruce(king, tops[shrine], week))
+                    && (DemoTraits.Has(temper, DemoTrait.Deceitful) || !fold.WarTruce(king, tops[shrine], truceWeek))
                     && members.Min(m => Distance(m, shrine)) <= TempHolyWarReach
                     && RealmArmy(tops[shrine], lieges, living, id => ctx.KnownResidents(king, id)) is var shrineArmy && attack * 100 >= shrineArmy * need
                 ? ((int, int, long)?)(shrine, tops[shrine], shrineArmy) : null;
@@ -417,11 +429,15 @@ public static partial class DemoRealms
             var chance = TempConquestChancePercent + (foreign ? TempCultureWarBonusPercent : 0) + DemoTraits.WarChance(temper) + (reconquest ? TempReconquestBonusPercent : 0)
                 + (holy ? TempHolyWarBonusPercent * hostility / 2 * (DemoTraits.Has(temper, DemoTrait.Zealous) ? DemoTraits.TempZealousHolyWarTimes : 1) : 0)
                 + (crusade ? TempHolySiteWarBonusPercent : 0); // 第 08-82 章
+            chance = chance * DemoAges.WarPercent(age) / 100; // 第 08-98 章：征服時代宣戰機率加倍
             if ((int)(Draw(rng, week, king, 5) % 100UL) >= chance)
                 continue;
             var reason = reconquest ? "要收復失地" : crusade ? $"以信仰之名發動聖戰，要奪回聖地{name(target)}" // 第 08-82 章
                 : holy ? "以信仰之名發動聖戰" : foreign ? "要把異族納入版圖" : "為了擴張領土"; // 第 08-22e 章
-            if (attack * 100 >= army * DemoTraits.SurrenderPercent(ctx.Leader?.Invoke(fold.Seat(defender))?.Traits ?? DemoTrait.None, TempSurrenderPercent)) // 第 08-10h 章：堅毅、軟弱
+            var surrender = DemoTraits.SurrenderPercent(ctx.Leader?.Invoke(fold.Seat(defender))?.Traits ?? DemoTrait.None, TempSurrenderPercent); // 第 08-10h 章：堅毅、軟弱
+            if (hegemon)
+                surrender = Math.Min(surrender, DemoUnification.TempHegemonSurrenderPercent); // 第 08-98 章：面對霸主比較容易投降
+            if (attack * 100 >= army * surrender)
             {
                 // 第 08-19i 章：兵力懸殊（五倍以上）就不戰而降，不打一場沒有懸念的仗。
                 add(target, DemoSettlementEventKind.Conquered, king, target == defender

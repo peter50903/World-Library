@@ -150,9 +150,9 @@ jobs:
             grep -q -- '--history-seed 只用於互動模式' /tmp/observer-recipe-headless.log
             # V0-07C: TEMP save slots in the text observer — save slot 2 on day 9, advance, load slot 2.
             export WORLD_SIM_TEMP_SAVE_DIR="$(mktemp -d)"
-            printf '{"Version":111,"State":' > "$WORLD_SIM_TEMP_SAVE_DIR/TEMP_slot_3.json" # corrupt slot 3
+            printf '{"Version":112,"State":' > "$WORLD_SIM_TEMP_SAVE_DIR/TEMP_slot_3.json" # corrupt slot 3
             printf '9\nsave 2\nn\nload 2\nslots\nload 3\ns\nload 1\nsave 4\nverify 2\nverify 1\nq\n' | dotnet run --project src/WorldSimulation.ObserverCli --configuration Release --no-build -- --demo --seed 42 | tee /tmp/observer-slots.log
-            grep -q '已儲存到 TEMP 存檔槽 2：槽 2：第 9 日｜世界種子 42｜歷史種子 [0-9]*（衍生）｜一般示範｜設定 [0-9a-f]\{8\}｜存檔第 111 版｜可讀' /tmp/observer-slots.log
+            grep -q '已儲存到 TEMP 存檔槽 2：槽 2：第 9 日｜世界種子 42｜歷史種子 [0-9]*（衍生）｜一般示範｜設定 [0-9a-f]\{8\}｜存檔第 112 版｜可讀' /tmp/observer-slots.log
             # 第 04 章 b 節：選用完整驗證。
             grep -q '完整驗證槽 2：一致（重跑耗時' /tmp/observer-slots.log
             grep -q '完整驗證槽 1：不一致——存檔槽 1 是空的' /tmp/observer-slots.log
@@ -168,7 +168,7 @@ jobs:
             # C04/C05: an older (v3, C04 format) save is refused with the single "too old" message, in the slot list and on load.
             printf '{"Version":3}' > "$WORLD_SIM_TEMP_SAVE_DIR/TEMP_slot_1.json"
             printf 'slots\nload 1\nq\n' | dotnet run --project src/WorldSimulation.ObserverCli --configuration Release --no-build -- --demo --seed 42 | tee /tmp/observer-old-save.log
-            grep -q '槽 1：無法辨識（版本太舊，請建立新世界（存檔第 3 版，目前第 111 版））' /tmp/observer-old-save.log
+            grep -q '槽 1：無法辨識（版本太舊，請建立新世界（存檔第 3 版，目前第 112 版））' /tmp/observer-old-save.log
             grep -q '讀檔失敗，現在的世界沒有改變：版本太舊，請建立新世界' /tmp/observer-old-save.log
             unset WORLD_SIM_TEMP_SAVE_DIR
             # C08 §6 CLI: run exactly the card's one-year command; it must exit 0 and show the year-end date.
@@ -291,9 +291,9 @@ jobs:
           set -uo pipefail
           # 第 08-93 章：改跑玩家的地圖大小（小 48×32、中 72×48、大 100×68；舊的小、中只剩測試用）。四個程序並行（執行器 4 核）：
           # 小地圖 6 個種子一百年、中地圖 1 個種子一百年、大地圖 1 個種子六十年（一百年超過時限）。每行一個種子，每欄是每 10 年的數字。
-          # 第 08-96 章：小地圖第二組（4,5,42）指定第 61～90 年是魔物時代（看魔王國的興起、佔領與覆滅；第一組是平常的輪替）。
-          run() { timeout 1500 dotnet run --project src/WorldSimulation.ObserverCli --configuration Release --no-build -- --balance --seeds "$2" --years "$4" --map "$1" ${5:+--monster-age "$5"} > "/tmp/balance-$1-$3.txt" 2>&1 || echo "（未完成）" >> "/tmp/balance-$1-$3.txt"; }
-          run wide 1,2,3 a 100 & run wide 4,5,42 b 100 60-90 & run large 1 a 100 & run vast 1 a 60 & wait
+          # 第 08-96、08-98 章：小地圖第二組（4,5,42）指定第 61～90 年是某個時代（看那個時代的效果；第一組是平常的輪替）。正在調的時代放這裡。
+          run() { timeout 1500 dotnet run --project src/WorldSimulation.ObserverCli --configuration Release --no-build -- --balance --seeds "$2" --years "$4" --map "$1" ${5:+--age "$5"} > "/tmp/balance-$1-$3.txt" 2>&1 || echo "（未完成）" >> "/tmp/balance-$1-$3.txt"; }
+          run wide 1,2,3 a 100 & run wide 4,5,42 b 100 conquest:60-90 & run large 1 a 100 & run vast 1 a 60 & wait
           # 第 08-96 章：每個種子一則（一則太長會被丟掉；這一步最多 8 則）。
           for f in /tmp/balance-wide-a.txt /tmp/balance-wide-b.txt /tmp/balance-large-a.txt /tmp/balance-vast-a.txt; do
             while IFS= read -r line; do

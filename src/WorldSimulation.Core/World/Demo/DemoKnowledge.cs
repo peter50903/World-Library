@@ -564,7 +564,8 @@ public static class DemoKnowledge
         IReadOnlyList<DemoWeekReport>? earlierWeeks = null, IReadOnlySet<DemoCellRef>? minedOut = null,
         int researchPercent = 100, // 第 08-6c 章：奇蹟時代研究加快
         Func<int, int>? leaderResearchPercent = null, // 第 08-22c 章：領袖的聰慧、遲鈍、賢者
-        Func<int, int>? vassalsOf = null) // 第 08-24 章：直屬臣屬聚落數（稅制、王權的從業條件）
+        Func<int, int>? vassalsOf = null, // 第 08-24 章：直屬臣屬聚落數（稅制、王權的從業條件）
+        int oreRange = 0) // 第 08-98 章：找礦範圍多幾格（征服時代）
     {
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(report);
@@ -629,7 +630,7 @@ public static class DemoKnowledge
                 map is not null && Around(map, settlement).Any(c => farmland.Contains(new DemoCellRef(c.Column, c.Row))),
                 neighbours.Count > 0,
                 reps.Count(r => r.Role == DemoRepresentativeRole.Shaman),
-                map is not null && NearOre(map, settlement, extraOre, minedOut),
+                map is not null && NearOre(map, settlement, extraOre, minedOut, oreRange),
                 near.Contains(DemoTerrain.Hills),
                 vassalsOf?.Invoke(settlement.Id) ?? 0);
             var roles = reps.Select(r => r.Role).ToList();
@@ -718,12 +719,12 @@ public static class DemoKnowledge
     /// <summary>第 06-3 章：聚落 <see cref="TempOreRange"/> 格內有礦脈。</summary>
     /// 第 08-16 章第 14 節：挖空的礦脈（<paramref name="minedOut"/>）不算。
     public static bool NearOre(DemoHexWorld map, DemoSettlement settlement, IReadOnlySet<DemoCellRef>? extraOre = null,
-        IReadOnlySet<DemoCellRef>? minedOut = null)
+        IReadOnlySet<DemoCellRef>? minedOut = null, int extraRange = 0)
     {
         ArgumentNullException.ThrowIfNull(map);
         var origin = map.GetCell(settlement.Column, settlement.Row);
         // 第 08-13 章第 5 節：只看範圍內的格（原本掃全圖；結果相同）。
-        foreach (var c in map.Within(origin, TempOreRange))
+        foreach (var c in map.Within(origin, TempOreRange + Math.Max(0, extraRange)))
             if ((c.Ore || extraOre?.Contains(new DemoCellRef(c.Column, c.Row)) == true) // 第 12-1 章：含隕石留下的礦脈
                 && minedOut?.Contains(new DemoCellRef(c.Column, c.Row)) != true)
                 return true;

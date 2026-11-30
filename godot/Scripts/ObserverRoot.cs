@@ -1579,6 +1579,7 @@ public partial class ObserverRoot : Control
         _hexMap.SailSites = _world.Sites.Settlements.Where(s => !s.IsRuin && _world.CanSail(s.Id)).Select(s => s.Id).ToHashSet();
         _hexMap.Battlefields = Battlefields(); // 第 08-46 章：野戰的戰場
         _hexMap.Kingdoms = _world.KingdomHeads().ToHashSet(); // 第 08-24 章：王國的名字寫「某某王國」
+        _hexMap.Empire = _world.EmpireHead; // 第 08-98 章：帝國的名字寫「某某帝國」
         Part("M_Trade");
         var dungeonCells = _world.Dungeons.Select(d => d.Cell).ToArray();
         if (!dungeonCells.SequenceEqual(_hexMap.Dungeons))

@@ -185,6 +185,7 @@ public static class DemoMonsters
     {
         DemoAge.Dark or DemoAge.Chaos => TempSwarmPercent * 2,
         DemoAge.Monster => TempSwarmPercent * 3, // 第 08-95 章：魔物時代獸潮不斷
+        DemoAge.Conquest => TempSwarmPercent / 2, // 第 08-98 章：征服時代獸潮減半
         _ => TempSwarmPercent
     };
 

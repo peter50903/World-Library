@@ -19,12 +19,13 @@ public partial class ObserverRoot
         var titles = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         titles.AddThemeConstantOverride("separation", 4);
         var capital = _world.Sites.Settlements.FirstOrDefault(s => s.Id == top);
-        var kingdom = _hexMap.Kingdoms.Contains(top);
-        titles.AddChild(WarText(capital is null ? $"#{top}" : kingdom ? capital.Name + "王國" : TitledName(capital), 20, TempWarInk));
+        var rank = _hexMap.RealmRank(top); // 第 08-98 章：帝國、王國
+        var kingdom = rank is not null;
+        titles.AddChild(WarText(capital is null ? $"#{top}" : kingdom ? capital.Name + rank : TitledName(capital), 20, TempWarInk));
         var tier = _hexMap.SettlementScale.TryGetValue(top, out var scale) ? DemoSettlementHistory.TierName(scale.Tier) : "";
         var badges = new HFlowContainer();
         badges.AddThemeConstantOverride("h_separation", 4);
-        badges.AddChild(Chip(kingdom ? "ic_stat_23" : "ic_stat_22", kingdom ? "王國" : $"{tier}勢力", "勢力的等級（勢力之首的層級；王國要有臣屬）", false));
+        badges.AddChild(Chip(kingdom ? "ic_stat_23" : "ic_stat_22", rank ?? $"{tier}勢力", "勢力的等級（勢力之首的層級；王國要有臣屬；帝國＝征服時代一統天下）", false));
         badges.AddChild(new ColorRect { Color = color, CustomMinimumSize = new Vector2(60, 12), SizeFlagsVertical = SizeFlags.ShrinkCenter, TooltipText = "地圖上的勢力色" });
         titles.AddChild(badges);
         head.AddChild(titles);

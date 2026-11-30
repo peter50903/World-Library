@@ -278,7 +278,7 @@ public partial class DemoHexMap
         // 第 08-24 章：王國寫「某某王國」；第 08-77 章（使用者 2026-11-29：除了王國之外看不出是村、鎮還是城）：
         // 其他勢力寫帶層級的名字「某某城」「某某鎮」（CK3 的伯國、公國名也帶頭銜等級）。
         Mode.Realm or Mode.Terrain => Sites?.Settlements.FirstOrDefault(s => s.Id == group) is { } head
-            ? (Kingdoms.Contains((int)group) ? head.Name + "王國"
+            ? (RealmRank((int)group) is { } title ? head.Name + title // 第 08-98 章：帝國
                 : SettlementScale.TryGetValue(head.Id, out var headScale) ? DemoSettlementHistory.TitledName(head, headScale.Tier) : head.Name)
             : null,
         // 第 08-71 章（使用者 2026-11-29：家系模式應該像勢力模式那樣看得到家系名稱）：寫「某某家系」（祖先聚落的名字）。

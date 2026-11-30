@@ -28,7 +28,10 @@ public enum DemoAge
     Miracle = 5,
 
     /// <summary>第 08-95 章：魔物時代（使用者 2026-11-30：設一個時期讓怪物大量出現、變得更強，甚至建立自己的帝國）。</summary>
-    Monster = 6
+    Monster = 6,
+
+    /// <summary>第 08-98 章：征服時代（使用者 2026-11-30：怪物與天災減少、食物礦產提升、國力大增、戰爭增加，最後一定出現統治八成土地的大一統帝國）。</summary>
+    Conquest = 7
 }
 
 /// <summary>一段世界時代：第 <see cref="FromYear"/>～<see cref="ToYear"/> 年。</summary>
@@ -67,6 +70,13 @@ public static class DemoAges
     /// </summary>
     public const int TempMonsterFirstYear = 60, TempMonsterDungeonPercent = 400, TempMonsterDungeonTargetPercent = 250, TempMonsterLevels = 1;
 
+    /// <summary>
+    /// 【TEMP】第 08-98 章征服時代：最早第幾年才會輪到；地下城出現機率、數量上限、天災機率（含熱浪野火）各幾 %；食物來源 +幾 %；
+    /// 士兵人數 +幾 %、等級 +1；宣戰機率幾 %；找礦範圍多幾格（獸潮減半、怪物繁衍減半見 <see cref="DemoMonsters.SwarmPercent"/> 與怪物的繁衍）。
+    /// </summary>
+    public const int TempConquestFirstYear = 80, TempConquestDungeonPercent = 50, TempConquestDisasterPercent = 50, TempConquestSourcePercent = 25,
+        TempConquestSoldierPercent = 50, TempConquestWarPercent = 200, TempConquestOreRange = 1;
+
     /// <summary>【TEMP】霜雪時代每個食物來源的產量 −25%；奇蹟時代研究 ×150%、士兵等級 +1。</summary>
     public const int TempFrostSourcePercent = -25, TempMiracleResearchPercent = 150, TempMiracleSoldierLevels = 1;
 
@@ -101,7 +111,9 @@ public static class DemoAges
             spans.Add(new DemoAgeSpan(age, from, from + years - 1));
             from += years;
             // 第 08-95 章：魔物時代最早第 TempMonsterFirstYear 年才會輪到（開拓期不讓怪物壓垮人類）。
-            var options = all.Where(a => a != age && (a != DemoAge.Monster || from >= TempMonsterFirstYear)).ToArray();
+            // 第 08-98 章：征服時代最早第 TempConquestFirstYear 年（王國大多已經成立）。
+            var options = all.Where(a => a != age && (a != DemoAge.Monster || from >= TempMonsterFirstYear)
+                && (a != DemoAge.Conquest || from >= TempConquestFirstYear)).ToArray();
             age = options[(int)(Draw(rng, index, 1) % (ulong)options.Length)];
         }
         return spans;
@@ -171,6 +183,7 @@ public static class DemoAges
         DemoAge.Frost => "霜雪時代",
         DemoAge.Miracle => "奇蹟時代",
         DemoAge.Monster => "魔物時代",
+        DemoAge.Conquest => "征服時代",
         _ => "希望時代"
     };
 
@@ -183,11 +196,29 @@ public static class DemoAges
         DemoAge.Frost => "寒冬漫長，收成減少",
         DemoAge.Miracle => "靈光遍地，學問與英雄輩出",
         DemoAge.Monster => "魔物橫行，地下城四處湧現，怪物更強、獸潮不斷，最大的地下城會建立魔王國",
+        DemoAge.Conquest => "群雄逐鹿，國力大增、戰火四起，時代結束前必有一國一統天下",
         _ => "風調雨順，萬物滋長"
     };
 
     /// <summary>熱浪、野火機率的倍率（百分比）。</summary>
-    public static int FirePercent(DemoAge age) => age == DemoAge.Sun ? TempSunFirePercent : 100;
+    public static int FirePercent(DemoAge age) => age switch
+    {
+        DemoAge.Sun => TempSunFirePercent,
+        DemoAge.Conquest => TempConquestDisasterPercent, // 第 08-98 章
+        _ => 100
+    };
+
+    /// <summary>第 08-98 章：天災機率的倍率（%；征服時代減半）。</summary>
+    public static int DisasterPercent(DemoAge age) => age == DemoAge.Conquest ? TempConquestDisasterPercent : 100;
+
+    /// <summary>第 08-98 章：士兵人數加幾 %（征服時代 +50%）。</summary>
+    public static int SoldierPercent(DemoAge age) => age == DemoAge.Conquest ? TempConquestSoldierPercent : 0;
+
+    /// <summary>第 08-98 章：宣戰機率的倍率（%；征服時代加倍）。</summary>
+    public static int WarPercent(DemoAge age) => age == DemoAge.Conquest ? TempConquestWarPercent : 100;
+
+    /// <summary>第 08-98 章：找礦範圍多幾格（征服時代 +1）。</summary>
+    public static int OreRange(DemoAge age) => age == DemoAge.Conquest ? TempConquestOreRange : 0;
 
     /// <summary>
     /// 第 12-2j 章：第 <paramref name="after"/> 週之後到第 <paramref name="until"/> 週（含）之間，有幾週是 <paramref name="age"/>
@@ -218,6 +249,7 @@ public static class DemoAges
     {
         DemoAge.Dark => TempDarkDungeonPercent,
         DemoAge.Monster => TempMonsterDungeonPercent, // 第 08-95 章
+        DemoAge.Conquest => TempConquestDungeonPercent, // 第 08-98 章
         _ => 100
     };
 
@@ -226,6 +258,7 @@ public static class DemoAges
     {
         DemoAge.Dark => TempDarkDungeonTargetPercent,
         DemoAge.Monster => TempMonsterDungeonTargetPercent, // 第 08-95 章
+        DemoAge.Conquest => TempConquestDungeonPercent, // 第 08-98 章
         _ => 100
     };
 
@@ -236,11 +269,16 @@ public static class DemoAges
     public static int Loyalty(DemoAge age) => age == DemoAge.Chaos ? TempChaosLoyalty : 0;
 
     /// <summary>食物來源產量的加減（%；與技術、熱浪等其他修正相加）。</summary>
-    public static long SourcePercent(DemoAge age) => age == DemoAge.Frost ? TempFrostSourcePercent : 0;
+    public static long SourcePercent(DemoAge age) => age switch
+    {
+        DemoAge.Frost => TempFrostSourcePercent,
+        DemoAge.Conquest => TempConquestSourcePercent, // 第 08-98 章
+        _ => 0
+    };
 
     /// <summary>研究速度（%）。</summary>
     public static int ResearchPercent(DemoAge age) => age == DemoAge.Miracle ? TempMiracleResearchPercent : 100;
 
     /// <summary>士兵多幾級。</summary>
-    public static int SoldierLevels(DemoAge age) => age == DemoAge.Miracle ? TempMiracleSoldierLevels : 0;
+    public static int SoldierLevels(DemoAge age) => age is DemoAge.Miracle or DemoAge.Conquest ? TempMiracleSoldierLevels : 0; // 第 08-98 章：征服時代也 +1
 }

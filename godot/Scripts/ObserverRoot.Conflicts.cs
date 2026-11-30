@@ -80,6 +80,20 @@ public partial class ObserverRoot
             if (_world.Map.Contains(column, row))
                 _hexMap.FocusCell(_world.Map.GetCell(column, row));
         }
+        // 第 08-98 章：征服時代——霸主離一統還差多少（點一下移到霸主的都城）；帝國成立後寫帝國的國土。
+        if ((_world.EmpireHead ?? _world.Hegemon()) is { } lord && _world.Sites.Settlements.FirstOrDefault(s => s.Id == lord) is { } seatSite)
+        {
+            var lands = _world.RealmLands();
+            var share = DemoUnification.SharePercent(lands, lord);
+            var empire = _world.EmpireHead == lord;
+            var years = Math.Max(0, (DemoUnification.Deadline(_world.Ages()[^1]) - _world.CommittedWeeks) / 52);
+            cards.Add(new ConflictCard("ic_stat_23", empire ? $"{seatSite.Name}帝國" : $"霸主{seatSite.Name}", new Color(0.62f, 0.46f, 0.18f), new Color(0.40f, 0.36f, 0.32f),
+                Math.Clamp(share / 100f, 0f, 1f), empire ? $"一統天下・國土 {share}%" : $"國土 {share}%／一統要 {DemoUnification.TempTargetPercent}%・還有 {years} 年", () =>
+                {
+                    Focus(seatSite.Column, seatSite.Row);
+                    ShowDetailAt(seatSite.Column, seatSite.Row);
+                }));
+        }
         // 第 08-96 章：魔王國排在所有卡片最前面（點一下移到魔王的巢穴）。
         if (_hexMap.DemonRealm is { } demon && _hexMap.MonsterNests.FirstOrDefault(n => n.CellId == demon.ThroneCellId) is { } throne)
         {
