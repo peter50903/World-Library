@@ -291,8 +291,9 @@ jobs:
           set -uo pipefail
           # 第 08-93 章：改跑玩家的地圖大小（小 48×32、中 72×48、大 100×68；舊的小、中只剩測試用）。四個程序並行（執行器 4 核）：
           # 小地圖 6 個種子一百年、中地圖 1 個種子一百年、大地圖 1 個種子六十年（一百年超過時限）。每行一個種子，每欄是每 10 年的數字。
-          run() { timeout 1500 dotnet run --project src/WorldSimulation.ObserverCli --configuration Release --no-build -- --balance --seeds "$2" --years "$4" --map "$1" > "/tmp/balance-$1-$3.txt" 2>&1 || echo "（未完成）" >> "/tmp/balance-$1-$3.txt"; }
-          run wide 1,2,3 a 100 & run wide 4,5,42 b 100 & run large 1 a 100 & run vast 1 a 60 & wait
+          # 第 08-96 章：小地圖第二組（4,5,42）指定第 61～90 年是魔物時代（看魔王國的興起、佔領與覆滅；第一組是平常的輪替）。
+          run() { timeout 1500 dotnet run --project src/WorldSimulation.ObserverCli --configuration Release --no-build -- --balance --seeds "$2" --years "$4" --map "$1" ${5:+--monster-age "$5"} > "/tmp/balance-$1-$3.txt" 2>&1 || echo "（未完成）" >> "/tmp/balance-$1-$3.txt"; }
+          run wide 1,2,3 a 100 & run wide 4,5,42 b 100 60-90 & run large 1 a 100 & run vast 1 a 60 & wait
           for f in /tmp/balance-wide-a.txt /tmp/balance-wide-b.txt /tmp/balance-large-a.txt /tmp/balance-vast-a.txt; do
             echo "::notice title=人類與怪物消長 $(basename "$f" .txt)::$(sed ':a;N;$!ba;s/%/%25/g;s/\r/%0D/g;s/\n/%0A/g' "$f" | cut -c1-3900)"
           done

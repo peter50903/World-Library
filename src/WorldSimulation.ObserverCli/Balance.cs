@@ -10,17 +10,19 @@ namespace WorldSimulation.ObserverCli;
 /// 每個種子印一行：人口、出生、怪物害死的人、有人聚落、城鎮與城市、最大聚落的人口、遺跡（第 12-2i 章：重建過的不算）、在遺跡上重建、獸潮次數與攻破、
 /// 殺死的怪物、殺光的地下城、活著的地下城與怪物數、時代。只讀世界，不改規則；給調整獸潮、襲擊與討伐的數值用。
 /// 第 08-93 章：另外記戰爭、征服、聖地之戰，活著的信仰、聖地數與聖地易手（第 08-82 章的稀少聖地）；地圖可選玩家的四種大小。
-/// 用法：--balance [--seeds a,b,c] [--years 100] [--map wide|large|vast|huge|small|medium]
+/// 用法：--balance [--seeds a,b,c] [--years 100] [--map wide|large|vast|huge|small|medium] [--monster-age 60-90]
+/// 第 08-96 章：--monster-age a-b＝第 a 年底起指定魔物時代、第 b 年底回到自動輪替（看魔王國的興起與覆滅）。
 /// </summary>
 public static class Balance
 {
-    private const string Usage = "用法：--balance [--seeds a,b,c] [--years 1～1000] [--map wide|large|vast|huge|small|medium]";
+    private const string Usage = "用法：--balance [--seeds a,b,c] [--years 1～1000] [--map wide|large|vast|huge|small|medium] [--monster-age 起-迄]";
 
     public static int Run(IReadOnlyList<string> args, TextWriter output, int daysPerYear)
     {
         var seeds = new List<ulong> { 1, 2, 3, 4, 5 };
         var years = 100;
         var size = DemoMapSize.Small;
+        (int From, int To)? monster = null;
         if (args.Count % 2 != 0)
         {
             output.WriteLine(Usage);
@@ -34,6 +36,10 @@ public static class Balance
                 years = y;
             else if (args[i] == "--map" && Enum.TryParse<DemoMapSize>(args[i + 1], ignoreCase: true, out var m) && Enum.IsDefined(m))
                 size = m;
+            else if (args[i] == "--monster-age" && args[i + 1].Split('-') is [var a, var b]
+                && int.TryParse(a, NumberStyles.None, CultureInfo.InvariantCulture, out var from)
+                && int.TryParse(b, NumberStyles.None, CultureInfo.InvariantCulture, out var to) && from >= 1 && to > from)
+                monster = (from, to); // 第 08-96 章
             else
             {
                 output.WriteLine(Usage);
@@ -41,12 +47,12 @@ public static class Balance
             }
         }
         foreach (var seed in seeds)
-            output.WriteLine(Line(seed, years, size, daysPerYear));
+            output.WriteLine(Line(seed, years, size, daysPerYear, monster));
         return 0;
     }
 
     /// <summary>一個種子跑完，回傳一行（每一欄是每 10 年的數字，以空格分隔）；小地圖另外存讀檔一次。</summary>
-    public static string Line(ulong seed, int years, DemoMapSize size, int daysPerYear)
+    public static string Line(ulong seed, int years, DemoMapSize size, int daysPerYear, (int From, int To)? monster = null)
     {
         var world = new DemoObserverWorld(WorldRecipe.ForSeeds(seed, null, size), DemoWeeklyTempConfig.LivingForagingSample);
         var tracker = new BalanceTracker();
@@ -55,8 +61,14 @@ public static class Balance
             for (var d = 0; d < daysPerYear; d++)
                 world.AdvanceOneDay();
             tracker.ObserveYearEnd(world, year, year == years);
+            if (monster is { } span && year == span.From)
+                world.AgeSetting = DemoAge.Monster; // 第 08-96 章：指定魔物時代
+            else if (monster is { } end && year == end.To)
+                world.AgeSetting = null;
         }
         var text = new StringBuilder(tracker.Line(seed, size));
+        if (monster is { } m)
+            text.Append(CultureInfo.InvariantCulture, $"｜魔物時代 {m.From + 1}～{m.To} 年（指定）");
         // 第 12-2i 章：小地圖跑完再存讀檔一次（遺跡上重建的聚落也要讀得回來）。
         if (size is DemoMapSize.Small or DemoMapSize.Wide) // 第 08-93 章：玩家的小地圖也存讀檔一次
         {
