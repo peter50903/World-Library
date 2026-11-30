@@ -289,6 +289,15 @@ public partial class ObserverRoot : Control
         }
         _mapSizePicker.Select(_mapSizePicker.GetItemIndex((int)DemoMapSize.Large)); // 第 08-13 章第 5 節：新世界預設大地圖
         sizeRow.AddChild(_mapSizePicker);
+        // 第 08-92 章：地圖大小照比例的示意圖（選到的塗海藍）。
+        var sizes = Enumerable.Range(0, _mapSizePicker.ItemCount).Select(i => (DemoMapSize)_mapSizePicker.GetItemId(i)).ToList();
+        var preview = new MapSizePreview
+        {
+            Sizes = sizes.Select(z => (DemoMapSizes.Name(z), DemoMapSizes.Dimensions(z).Columns, DemoMapSizes.Dimensions(z).Rows)).ToList(),
+            Selected = _mapSizePicker.Selected
+        };
+        _mapSizePicker.ItemSelected += index => preview.Selected = (int)index;
+        scenarioBox.AddChild(preview);
         _seedStartButton = new Button { Text = "以此種子建立世界", CustomMinimumSize = new Vector2(0, 36) };
         _seedStartButton.Pressed += RequestSeedWorld;
         scenarioBox.AddChild(_seedStartButton);
