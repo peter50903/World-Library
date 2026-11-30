@@ -177,4 +177,17 @@ public sealed class DemoAgesTests
                     Assert.Equal(ages.Skip(after).Take(until - after).Count(a => a == age), DemoAges.WeeksIn(rng, changes, age, after, until));
         }
     }
+
+    /// <summary>第 08-95 章：魔物時代最早第 60 年才輪到；地下城、獸潮、怪物等級加成只在魔物時代。</summary>
+    [Fact]
+    public void MonsterAgeComesLateAndOnlyItEmpowersMonsters()
+    {
+        foreach (var seed in new ulong[] { 1, 2, 3, 4, 5, 42 })
+            Assert.All(DemoAges.Schedule(RngRegistry.Create(seed), 1000).Where(s => s.Age == DemoAge.Monster),
+                s => Assert.True(s.FromYear >= DemoAges.TempMonsterFirstYear));
+        Assert.Equal(DemoAges.TempMonsterDungeonPercent, DemoAges.DungeonPercent(DemoAge.Monster));
+        Assert.Equal(DemoAges.TempMonsterLevels, DemoAges.MonsterLevels(DemoAge.Monster));
+        Assert.All(Enum.GetValues<DemoAge>().Where(a => a != DemoAge.Monster), a => Assert.Equal(0, DemoAges.MonsterLevels(a)));
+        Assert.True(DemoMonsters.SwarmPercent(DemoAge.Monster) > DemoMonsters.SwarmPercent(DemoAge.Dark));
+    }
 }

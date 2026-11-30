@@ -25,7 +25,10 @@ public enum DemoAge
     Frost = 4,
 
     /// <summary>第 08-6c 章：奇蹟時代：研究加快，士兵更強（地下城更容易被殺光，英雄與傳說物品更常出現）。</summary>
-    Miracle = 5
+    Miracle = 5,
+
+    /// <summary>第 08-95 章：魔物時代（使用者 2026-11-30：設一個時期讓怪物大量出現、變得更強，甚至建立自己的帝國）。</summary>
+    Monster = 6
 }
 
 /// <summary>一段世界時代：第 <see cref="FromYear"/>～<see cref="ToYear"/> 年。</summary>
@@ -58,6 +61,11 @@ public static class DemoAges
 
     /// <summary>【TEMP】烈日時代熱浪與野火的機率 ×3；黑暗時代地下城出現的機率 ×3、數量上限 ×2；混沌時代忠誠 −15。</summary>
     public const int TempSunFirePercent = 300, TempDarkDungeonPercent = 300, TempDarkDungeonTargetPercent = 200, TempChaosLoyalty = -15;
+
+    /// <summary>
+    /// 【TEMP】第 08-95 章魔物時代：最早第幾年才會輪到；地下城出現機率 ×4、數量上限 ×2.5；怪物戰力等級 +1；獸潮機率 ×3（見 <see cref="DemoMonsters.SwarmPercent"/>）。
+    /// </summary>
+    public const int TempMonsterFirstYear = 60, TempMonsterDungeonPercent = 400, TempMonsterDungeonTargetPercent = 250, TempMonsterLevels = 1;
 
     /// <summary>【TEMP】霜雪時代每個食物來源的產量 −25%；奇蹟時代研究 ×150%、士兵等級 +1。</summary>
     public const int TempFrostSourcePercent = -25, TempMiracleResearchPercent = 150, TempMiracleSoldierLevels = 1;
@@ -92,7 +100,8 @@ public static class DemoAges
             var years = TempMinYears + (int)(Draw(rng, index, 0) % (ulong)(TempMaxYears - TempMinYears + 1));
             spans.Add(new DemoAgeSpan(age, from, from + years - 1));
             from += years;
-            var options = all.Where(a => a != age).ToArray();
+            // 第 08-95 章：魔物時代最早第 TempMonsterFirstYear 年才會輪到（開拓期不讓怪物壓垮人類）。
+            var options = all.Where(a => a != age && (a != DemoAge.Monster || from >= TempMonsterFirstYear)).ToArray();
             age = options[(int)(Draw(rng, index, 1) % (ulong)options.Length)];
         }
         return spans;
@@ -161,6 +170,7 @@ public static class DemoAges
         DemoAge.Chaos => "混沌時代",
         DemoAge.Frost => "霜雪時代",
         DemoAge.Miracle => "奇蹟時代",
+        DemoAge.Monster => "魔物時代",
         _ => "希望時代"
     };
 
@@ -172,6 +182,7 @@ public static class DemoAges
         DemoAge.Chaos => "人心浮動，下級不再安分",
         DemoAge.Frost => "寒冬漫長，收成減少",
         DemoAge.Miracle => "靈光遍地，學問與英雄輩出",
+        DemoAge.Monster => "魔物橫行，地下城四處湧現，怪物更強、獸潮不斷，最大的地下城會建立魔王國",
         _ => "風調雨順，萬物滋長"
     };
 
@@ -203,10 +214,23 @@ public static class DemoAges
     }
 
     /// <summary>地下城出現機率的倍率（百分比）。</summary>
-    public static int DungeonPercent(DemoAge age) => age == DemoAge.Dark ? TempDarkDungeonPercent : 100;
+    public static int DungeonPercent(DemoAge age) => age switch
+    {
+        DemoAge.Dark => TempDarkDungeonPercent,
+        DemoAge.Monster => TempMonsterDungeonPercent, // 第 08-95 章
+        _ => 100
+    };
 
     /// <summary>地下城數量上限的倍率（百分比）。</summary>
-    public static int DungeonTargetPercent(DemoAge age) => age == DemoAge.Dark ? TempDarkDungeonTargetPercent : 100;
+    public static int DungeonTargetPercent(DemoAge age) => age switch
+    {
+        DemoAge.Dark => TempDarkDungeonTargetPercent,
+        DemoAge.Monster => TempMonsterDungeonTargetPercent, // 第 08-95 章
+        _ => 100
+    };
+
+    /// <summary>第 08-95 章：怪物戰力等級加幾級（魔物時代 +1）。</summary>
+    public static int MonsterLevels(DemoAge? age) => age == DemoAge.Monster ? TempMonsterLevels : 0;
 
     /// <summary>忠誠度的加減。</summary>
     public static int Loyalty(DemoAge age) => age == DemoAge.Chaos ? TempChaosLoyalty : 0;
