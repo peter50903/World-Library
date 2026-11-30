@@ -398,7 +398,8 @@ public static partial class DemoRealms
             // 第 08-82 章（使用者：讓各宗教來搶稀少的聖地；CK3 的聖戰宣戰理由）：本國信仰的聖地被別的信仰握在別的勢力手裡、
             // TempHolyWarReach 格內又打得贏，就以奪回聖地為目標（收復失地之後優先），宣戰機率再加 TempHolySiteWarBonusPercent%。
             var sacred = !reconquest && !DemoTraits.Has(temper, DemoTrait.Cynical) && ctx.Faith(king) is { } own && ctx.HolySiteOf?.Invoke(own) is { } shrine
-                    && living.Contains(shrine) && tops[shrine] != king && ctx.Faith(shrine) != own
+                    && living.Contains(shrine) && tops[shrine] != king && (ctx.HolyKeeperOf?.Invoke(shrine) ?? ctx.Faith(shrine)) != own
+                    && (ctx.HolySiteOpen?.Invoke(shrine, week) ?? true) // 第 08-94 章：每座聖地每 100 年只能被打一次
                     && !fighting.Contains(tops[shrine]) && !busy.Contains(shrine) && !busy.Contains(tops[shrine])
                     && fold.StruggleOf(shrine) is null && !Struggling(tops[shrine])
                     && (DemoTraits.Has(temper, DemoTrait.Deceitful) || !fold.WarTruce(king, tops[shrine], week))
@@ -432,6 +433,8 @@ public static partial class DemoRealms
                 continue;
             }
             var goal = target == defender ? $"要征服整個{name(defender)}" : $"要奪取{name(defender)}的{name(target)}";
+            if (crusade)
+                busy.Add(target); // 第 08-94 章：同一週別的王國不再為同一座聖地宣戰
             add(king, DemoSettlementEventKind.WarDeclared, target, $"{name(king)}向{name(defender)}宣戰，{reason}，{goal}（兵力 {attack} 對 {army}）");
             fighting.Add(king);
             fighting.Add(defender);

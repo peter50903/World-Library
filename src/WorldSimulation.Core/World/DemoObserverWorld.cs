@@ -694,6 +694,8 @@ public sealed partial class DemoObserverWorld
             AgeOfWeek = AgeAtWeek, // 第 08-6c 章：混沌時代忠誠降低
             FaithHostility = (a, b) => DemoFaiths.Hostility(culture.Faith, a, b), // 第 08-22g 章：同源的信仰誤入歧途、不同源的敵對
             HolySiteOf = id => culture.Faith.Faith(id)?.HolySite, // 第 08-82 章：聖地之戰
+            HolyKeeperOf = culture.Faith.KeeperOf, // 第 08-94 章：聖地的持有信仰
+            HolySiteOpen = culture.Faith.HolySiteOpen, // 第 08-94 章：這個百年還沒打過
             Defense = Defense, // 第 08-34 章：圍城週數依城牆增減
             Map = Map // 第 08-45 章：行軍
         };
@@ -725,7 +727,7 @@ public sealed partial class DemoObserverWorld
     public (int Value, IReadOnlyList<(string Text, int Value)> Factors) FaithFervor(int faithId)
     {
         var living = _sites.Settlements.Where(s => !s.IsRuin && _population.GetValueOrDefault(s.Id) > 0).ToList();
-        return DemoFaiths.Fervor(_culture.Faith.Faiths, faithId, living, _culture.Faith.MainFaithOf);
+        return DemoFaiths.Fervor(_culture.Faith.Faiths, faithId, living, _culture.Faith.MainFaithOf, _culture.Faith.KeeperOf); // 第 08-94 章
     }
 
     /// <summary>
@@ -1072,7 +1074,8 @@ public sealed partial class DemoObserverWorld
                     id => culture.MainCultureOf(id) is { } c && culture.Culture(c) is { } main ? main.Traits : (IReadOnlyCollection<string>)Array.Empty<string>(),
                     checked(landNextId + cleared.Count + split.Count),
                     id => ChronicleOf(id).Tier, // 第 08-10l 節：創立者的稱號依聚落等級
-                    LiegeOf(Realms())); // 第 08-22g 章：改宗（上級＝上週結束時的隸屬）
+                    LiegeOf(Realms()), // 第 08-22g 章：改宗（上級＝上週結束時的隸屬）
+                    _weeks.IsEmpty ? null : _weeks[_weeks.Count - 1].Events); // 第 08-94 章：上一週的宣戰與征服（聖地之戰）
                 culture = culture with { Faith = faith };
                 DemoPerf.Mark("信仰");
                 // 第 12-1 章 C1：野生動物年結算（狩獵用本週習得後的知識）；C3b：熱浪、野火的開始與結束（事件接在信仰之後）。

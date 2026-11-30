@@ -49,6 +49,12 @@ public sealed record DemoRealmContext(
     /// <summary>第 08-82 章：信仰的聖地（信仰編號 → 聖地聚落編號；沒給＝不打聖地之戰）。</summary>
     public Func<int, int?>? HolySiteOf { get; init; }
 
+    /// <summary>第 08-94 章：聖地的持有信仰（聖地聚落 → 信仰；沒給＝看當地主要信仰）。</summary>
+    public Func<int, int?>? HolyKeeperOf { get; init; }
+
+    /// <summary>第 08-94 章：這座聖地在第幾週還能不能被發動聖地之戰（每座聖地每 100 年一次；沒給＝都可以）。</summary>
+    public Func<int, int, bool>? HolySiteOpen { get; init; }
+
     /// <summary>第 08-22g 章：兩個信仰的敵意（1＝誤入歧途、2＝敵對；見 <see cref="DemoFaiths.Hostility"/>）；沒給＝不同信仰一律敵對（測試）。</summary>
     public Func<int, int, int>? FaithHostility { get; init; }
 
