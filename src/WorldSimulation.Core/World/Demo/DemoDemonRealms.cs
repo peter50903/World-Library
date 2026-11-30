@@ -12,6 +12,9 @@ public sealed record DemoDemonRealm(long ThroneCellId, int RoseWeek, string Name
 
     public IReadOnlyList<long> Members { get; init; } = Array.Empty<long>();
 
+    /// <summary>本週的國土（成員地下城的地盤與巢穴，加上王座、成員附近不屬於人類的陸地；不含佔領地）。</summary>
+    public IReadOnlyList<DemoCellRef> Lands { get; init; } = Array.Empty<DemoCellRef>();
+
     /// <summary>魔王的名字（國名去掉「魔王國」）。</summary>
     public string Lord => Name.EndsWith(DemoDemonRealms.Suffix, StringComparison.Ordinal) ? Name[..^DemoDemonRealms.Suffix.Length] : Name;
 }
@@ -25,6 +28,7 @@ public sealed record DemoDemonRealmContext(long ThroneCellId, string Name, IRead
 /// <item>興起：魔物時代每一段最多一次——有一座至少 <see cref="TempMinLayers"/> 層、還有怪物的陸上地下城時，最大的一座（層數多、怪物多、出現早的先）
 ///   的魔王建立「某某魔王國」；離王座 <see cref="TempReach"/> 格內、陸路走得到的活躍地下城都聽命於魔王。</item>
 /// <item>魔王軍：成員地下城的獸潮打得更遠（<see cref="TempSwarmReach"/> 格）、淺洞窟也會出擊、攻得破城鎮；王座的怪物再強 <see cref="TempThroneLevels"/> 級。</item>
+/// <item>國土：成員地下城的地盤，加上離王座 <see cref="TempThroneLand"/> 格、離成員 <see cref="TempMemberLand"/> 格內不屬於人類的陸地；人類不能在國土上建村。</item>
 /// <item>魔物佔領地：被魔王軍攻破的聚落成為佔領地（遺跡，魔王國存在時不能重建）。</item>
 /// <item>反擊：討伐王座的遠征軍可以從更遠的地方來（多 <see cref="TempHuntReachBonus"/> 格）。</item>
 /// <item>覆滅：魔物時代結束、或王座的怪物被殺光；佔領地回歸廢墟（可以重建）。這一段魔物時代不會再興起。</item>
@@ -33,8 +37,8 @@ public sealed record DemoDemonRealmContext(long ThroneCellId, string Name, IRead
 /// </summary>
 public static class DemoDemonRealms
 {
-    /// <summary>【TEMP】王座至少幾層；成員離王座幾格；魔王軍獸潮打幾格；王座怪物多幾級；討伐王座多幾格。</summary>
-    public const int TempMinLayers = 2, TempReach = 12, TempSwarmReach = 10, TempThroneLevels = 1, TempHuntReachBonus = 6;
+    /// <summary>【TEMP】王座至少幾層；成員離王座幾格；魔王軍獸潮打幾格；王座怪物多幾級；討伐王座多幾格；國土離王座、成員幾格。</summary>
+    public const int TempMinLayers = 2, TempReach = 12, TempSwarmReach = 10, TempThroneLevels = 1, TempHuntReachBonus = 6, TempThroneLand = 6, TempMemberLand = 4;
 
     public const string Suffix = "魔王國";
 
@@ -73,6 +77,47 @@ public static class DemoDemonRealms
                 && DemoHexWorld.Distance(n.Dungeon.Cell, throne.Dungeon.Cell) <= TempReach
                 && DemoMonsters.LandReach(map, throne.Dungeon.Cell, n.Dungeon.Cell))
             .Select(n => n.CellId)).ToList();
+    }
+
+    /// <summary>
+    /// 國土：每個成員地下城的地盤與巢穴，再從巢穴往外（八方向、陸地、不進人類的勢力範圍）佔到王座 <see cref="TempThroneLand"/> 格、
+    /// 成員 <see cref="TempMemberLand"/> 格（依列、欄排序）。
+    /// </summary>
+    public static IReadOnlyList<DemoCellRef> Lands(IReadOnlyList<long> members, IReadOnlyList<DemoMonsterNest> nests, DemoHexWorld map, Func<DemoCellRef, bool> human)
+    {
+        ArgumentNullException.ThrowIfNull(members);
+        ArgumentNullException.ThrowIfNull(nests);
+        ArgumentNullException.ThrowIfNull(map);
+        ArgumentNullException.ThrowIfNull(human);
+        var lands = new HashSet<DemoCellRef>();
+        for (var i = 0; i < members.Count; i++)
+        {
+            var id = members[i];
+            if (nests.FirstOrDefault(n => n.CellId == id) is not { } nest || !map.Contains(nest.Dungeon.Cell.Column, nest.Dungeon.Cell.Row))
+                continue;
+            var start = nest.Dungeon.Cell;
+            lands.Add(start);
+            lands.UnionWith(nest.Cells);
+            var reach = i == 0 ? TempThroneLand : TempMemberLand;
+            var seen = new HashSet<DemoCellRef> { start };
+            var frontier = new Queue<DemoCellRef>();
+            frontier.Enqueue(start);
+            while (frontier.Count > 0)
+            {
+                var at = frontier.Dequeue();
+                for (var dr = -1; dr <= 1; dr++)
+                    for (var dc = -1; dc <= 1; dc++)
+                    {
+                        var n = new DemoCellRef(at.Column + dc, at.Row + dr);
+                        if (!map.Contains(n.Column, n.Row) || !seen.Add(n) || DemoHexWorld.Distance(n, start) > reach
+                            || map.GetCell(n.Column, n.Row).Terrain == DemoTerrain.Water || human(n))
+                            continue;
+                        lands.Add(n);
+                        frontier.Enqueue(n);
+                    }
+            }
+        }
+        return lands.OrderBy(c => c.Row).ThenBy(c => c.Column).ToList();
     }
 
     /// <summary>給週結算的怪物行動用（沒有魔王國、或王座已沉寂＝null）。</summary>

@@ -872,7 +872,11 @@ public sealed partial class DemoObserverWorld
     public DemoDemonRealm? DemonRealm(IReadOnlyList<DemoMonsterNest> nests)
     {
         ArgumentNullException.ThrowIfNull(nests);
-        return _monsterFold.Demon is { } realm ? realm with { Members = DemoDemonRealms.Members(realm.ThroneCellId, nests, Map) } : null;
+        if (_monsterFold.Demon is not { } realm)
+            return null;
+        var members = DemoDemonRealms.Members(realm.ThroneCellId, nests, Map);
+        var human = Territory().Cells;
+        return realm with { Members = members, Lands = DemoDemonRealms.Lands(members, nests, Map, c => human.ContainsKey(c)) };
     }
 
     /// <summary>第 08-46 章：一場征服戰爭目前的戰況（行軍到哪、圍哪一座、圍了幾週）。</summary>
@@ -971,7 +975,7 @@ public sealed partial class DemoObserverWorld
             // 第 12-2 章：地下城的怪物襲擊與聚落討伐（天災優先；與天災同一欄週帳）。
             var nestsNow = _demography is null || _knowledge.Era == DemoEra.Hope || !laws.Monsters ? Array.Empty<DemoMonsterNest>() : MonsterNests(CommittedWeeks);
             // 第 08-96 章：本週開始時的魔王國（王座、成員地下城）。
-            var demonNow = nestsNow.Count == 0 ? null : _monsterFold.Demon;
+            var demonNow = nestsNow.Count == 0 ? null : DemonRealm(nestsNow);
             var demonContext = DemoDemonRealms.Context(demonNow, nestsNow, Map);
             var monsters = nestsNow.Count == 0
                 ? DemoMonsters.Plan.Empty
@@ -985,10 +989,13 @@ public sealed partial class DemoObserverWorld
                     demon: demonContext); // 第 08-96 章：魔王軍
             // 第 12-2a 節：怪物佔據的格與地下城所在格不能建村（討伐完畢、範圍消失後才可以）。
             var monsterLand = nestsNow.SelectMany(n => n.Cells.Append(n.Dungeon.Cell)).ToHashSet();
-            // 第 08-96 章：魔物佔領地（被魔王軍攻破的遺跡）在魔王國存在時不能重建。
+            // 第 08-96 章：魔王國的國土不能建村；魔物佔領地（被魔王軍攻破的遺跡）在魔王國存在時不能重建。
             if (demonNow is not null)
+            {
+                monsterLand.UnionWith(demonNow.Lands);
                 foreach (var lost in _sites.Settlements.Where(s => demonNow.Occupied.Contains(s.Id)))
                     monsterLand.Add(new DemoCellRef(lost.Column, lost.Row));
+            }
             var strikes = monsters.Strikes.Count == 0 ? natural
                 : natural.Concat(monsters.Strikes.Where(kv => !natural.ContainsKey(kv.Key))).ToDictionary(kv => kv.Key, kv => kv.Value);
             // 第 08-19b 章：武力抗爭的交戰（天災、怪物優先；與天災同一欄週帳）。

@@ -47,7 +47,14 @@ public sealed class DemoDemonRealmTests
         fold.Apply(new DemoSettlementEvent(101, TimeSpan.FromDays(707), home.Id, home.Name, DemoSettlementEventKind.DemonOccupied, big.CellId, "攻佔"), At);
         fold.Apply(new DemoSettlementEvent(101, TimeSpan.FromDays(707), home.Id + 1, "別處", DemoSettlementEventKind.DemonOccupied, small.CellId, "不算"), At);
         Assert.Equal(new[] { home.Id }, fold.Demon!.Occupied.ToArray());
-        Assert.Equal(big.CellId, DemoDemonRealms.Members(big.CellId, nests, world.Map)[0]);
+        var members = DemoDemonRealms.Members(big.CellId, nests, world.Map);
+        Assert.Equal(big.CellId, members[0]);
+        // 國土：巢穴附近不屬於人類的陸地；全是人類的地時只剩巢穴。
+        var lands = DemoDemonRealms.Lands(members, nests, world.Map, _ => false);
+        Assert.Contains(big.Dungeon.Cell, lands);
+        Assert.True(lands.Count > members.Count);
+        Assert.All(lands, c => Assert.NotEqual(DemoTerrain.Water, world.Map.GetCell(c.Column, c.Row).Terrain));
+        Assert.Equal(members.Count, DemoDemonRealms.Lands(members, nests, world.Map, _ => true).Count);
 
         // 王座的怪物被殺光：覆滅（記在殺光它的聚落）；時代結束：瓦解。
         var cleared = new DemoMonsters.Plan(new Dictionary<int, DemoDisasterStrike>(), new[] { (home.Id, big.CellId, 10, "討伐") },

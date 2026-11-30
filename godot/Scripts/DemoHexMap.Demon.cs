@@ -6,7 +6,7 @@ namespace WorldSimulation.GodotClient;
 /// <summary>
 /// 第 08-96 章：魔王國畫在政治地圖上（參考 CK3 的蒙古入侵：一整片看得到的強權，有國名與旗幟）。
 /// <list type="bullet">
-/// <item>領地＝聽命於魔王的地下城的地盤＋巢穴＋魔物佔領地，著色器整片塗深紅、黑紅粗邊（怪物地盤的斜紋照舊在上面）；</item>
+/// <item>領地＝Core 算好的國土（成員地下城的地盤、附近不屬於人類的陸地）＋魔物佔領地，著色器整片塗深紅、黑紅粗邊（怪物地盤的斜紋照舊在上面）；</item>
 /// <item>王座的地下城頭上一頂黑王冠、旁邊插一面暗紅魔王旗；</item>
 /// <item>國名「某某魔王國」寫在領地中央（遠看也寫，跟勢力名同樣大）；魔物佔領地的遺跡上畫一個暗紅叉。</item>
 /// </list>
@@ -34,12 +34,7 @@ public partial class DemoHexMap
         var cells = new HashSet<DemoCellRef>();
         if (DemonRealm is { } realm)
         {
-            var members = realm.Members.ToHashSet();
-            foreach (var nest in MonsterNests.Where(n => members.Contains(n.CellId)))
-            {
-                cells.Add(nest.Dungeon.Cell);
-                cells.UnionWith(nest.Cells);
-            }
+            cells.UnionWith(realm.Lands); // Core 算好的國土
             if (Sites is not null)
                 foreach (var lost in Sites.Settlements.Where(s => realm.Occupied.Contains(s.Id)))
                     cells.Add(new DemoCellRef(lost.Column, lost.Row));
@@ -86,13 +81,13 @@ public partial class DemoHexMap
         foreach (var c in cells)
             sum += PoliticalCenter(origin, cellPx, c.Column, c.Row);
         var mid = sum / cells.Count;
-        var size = far ? Mathf.Clamp((int)(cellPx * 1.1f), 14, 22) : Mathf.Clamp((int)(cellPx * 0.35f), 16, 26);
+        var size = far ? Mathf.Clamp((int)(cellPx * 1.5f), 20, 32) : Mathf.Clamp((int)(cellPx * 0.45f), 18, 30);
         var text = realm.Name;
         var width = font.GetStringSize(text, HorizontalAlignment.Left, -1, size).X;
         var baseline = mid + new Vector2(-width / 2f, -cellPx * (far ? 0.9f : 0.6f));
         if (!new Rect2(Vector2.Zero, Size).Grow(60f).HasPoint(baseline))
             return;
-        DrawStringOutline(font, baseline, text, HorizontalAlignment.Left, -1, size, 6, TempDemonOutline);
+        DrawStringOutline(font, baseline, text, HorizontalAlignment.Left, -1, size, 8, TempDemonOutline);
         DrawString(font, baseline, text, HorizontalAlignment.Left, -1, size, TempDemonText);
     }
 
