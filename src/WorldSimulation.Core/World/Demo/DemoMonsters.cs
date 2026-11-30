@@ -494,7 +494,7 @@ public static class DemoMonsters
                 var tier = tierOf?.Invoke(prey.Id) ?? DemoSettlementTier.Camp;
                 var people = residents(prey.Id);
                 var breaks = member && SwarmBreaks(nest.Dungeon) < DemoSettlementTier.Town ? DemoSettlementTier.Town : SwarmBreaks(nest.Dungeon); // 第 08-96 章：魔王軍攻得破城鎮
-                var broken = slain * 2 < monsters && monsters * (member ? DemoDemonRealms.TempArmyWeight : 1L) > people && tier <= breaks // 怪物比全村的人還多才攻得破（第 08-96 章：魔王軍一隻抵三人）
+                var broken = slain * 2 < monsters && monsters * (member ? DemoDemonRealms.TempArmyWeight : 1L) > people && tier <= breaks // 怪物比全村的人還多才攻得破（第 08-96 章：魔王軍一隻抵兩人）
                     && !walls.HoldsSwarm // 第 08-34 章：城牆耐久三成以上、城門完好時攻不破
                     && living.Count - overrun > lastStand; // 世上只剩幾個有人的聚落時人類死守
                 if (broken)

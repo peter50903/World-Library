@@ -44,7 +44,7 @@ public static class DemoDemonRealms
     /// 魔王軍一隻怪物抵幾個人（攻破看怪物×這個數比全村的人多）；魔王軍在怪物到上限的幾 % 就出擊；王座的怪物繁衍快幾倍。
     /// </summary>
     public const int TempMinLayers = 2, TempReach = 16, TempSwarmReach = 10, TempThroneLevels = 1, TempHuntReachBonus = 6, TempThroneLand = 6, TempMemberLand = 4,
-        TempArmyWeight = 3, TempMusterPercent = 75, TempThroneSpawnFactor = 3;
+        TempArmyWeight = 2, TempMusterPercent = 75, TempThroneSpawnFactor = 2;
 
     public const string Suffix = "魔王國";
 
