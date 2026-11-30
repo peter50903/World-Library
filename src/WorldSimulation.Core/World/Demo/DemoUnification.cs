@@ -1,0 +1,147 @@
+namespace WorldSimulation.Core.World.Demo;
+
+/// <summary>
+/// 第 08-98 章【TEMP 規則】征服時代的霸主與大一統（使用者 2026-11-30：時代最後一定會出現大一統的帝國，至少統治 80% 的土地；提案通過）。
+/// <list type="number">
+/// <item>土地＝有人聚落的勢力範圍格數（荒野、怪物的地不算；附庸的地算上級的）。土地最多的勢力是<b>霸主</b>（每週重算，霸主被滅就換人）。</item>
+/// <item>霸主：交戰造成的死傷 ×<see cref="TempHegemonBattlePercent"/>%、兵力只要跟對方一樣就出兵、對方兵力差 <see cref="TempHegemonSurrenderPercent"/>% 就不戰而降。</item>
+/// <item><b>天下歸心</b>：時代結束前 <see cref="TempFinalYears"/> 年起，霸主每年還不到 <see cref="TempTargetPercent"/>% 的土地，
+///   離它最近（同距離土地少的先）的獨立勢力就歸附。</item>
+/// <item><b>一統</b>：時代最後 <see cref="TempFinalWeeks"/> 週還不到，剩下的勢力從近到遠依序歸附，直到 <see cref="TempTargetPercent"/>%——保證一定出現。
+///   世界法則指定、不再輪替的征服時代以 <see cref="TempManualYears"/> 年為期。</item>
+/// <item>霸主一到 <see cref="TempTargetPercent"/>% 就稱帝：「某某帝國」（史書的世界大事）。之後不再保護：帝國的頭被併、亡國，或土地掉到
+///   <see cref="TempEmpireKeepPercent"/>% 以下就分崩離析（繼位內戰、獨立、混沌時代都可能讓它分裂）。</item>
+/// </list>
+/// 參考：CK3 的霸權（帝國之上的一級，要統一廣大地區才建得起來）與中國的王朝循環（統一、鼎盛、衰落、崩潰）；文明帝國 VII 每個時代的尾聲都有固定的高潮（危機）。
+/// </summary>
+public static class DemoUnification
+{
+    /// <summary>【TEMP】一統要幾 % 的土地；最後幾年天下歸心；最後幾週強制歸附；指定的征服時代幾年為期；霸主交戰死傷倍率；霸主出兵的兵力要求；霸主逼降的兵力倍數；帝國保住幾 %。</summary>
+    public const int TempTargetPercent = 80, TempFinalYears = 10, TempFinalWeeks = 13, TempManualYears = 30, TempHegemonBattlePercent = 120,
+        TempHegemonNeedPercent = 100, TempHegemonSurrenderPercent = 300, TempEmpireKeepPercent = 50;
+
+    private const int WeeksPerYear = 52;
+
+    /// <summary>每個勢力（頂層聚落）的土地格數。</summary>
+    public static IReadOnlyDictionary<int, int> Lands(DemoTerritoryMap territory, IReadOnlyDictionary<int, int> lieges, Func<int, bool> alive)
+    {
+        ArgumentNullException.ThrowIfNull(territory);
+        ArgumentNullException.ThrowIfNull(lieges);
+        ArgumentNullException.ThrowIfNull(alive);
+        var lands = new Dictionary<int, int>();
+        foreach (var cell in territory.Cells.Values)
+        {
+            if (!alive(cell.SettlementId))
+                continue;
+            var top = DemoRealms.Top(cell.SettlementId, lieges);
+            lands[top] = lands.GetValueOrDefault(top) + 1;
+        }
+        return lands;
+    }
+
+    /// <summary>霸主：土地最多的勢力（同樣多時編號小的；沒有勢力＝null）。</summary>
+    public static int? Hegemon(IReadOnlyDictionary<int, int> lands)
+    {
+        ArgumentNullException.ThrowIfNull(lands);
+        return lands.Count == 0 ? null : lands.OrderByDescending(kv => kv.Value).ThenBy(kv => kv.Key).First().Key;
+    }
+
+    /// <summary>某勢力佔全世界土地的幾 %（無條件捨去）。</summary>
+    public static int SharePercent(IReadOnlyDictionary<int, int> lands, int head)
+    {
+        ArgumentNullException.ThrowIfNull(lands);
+        var total = lands.Values.Sum();
+        return total == 0 ? 0 : (int)((long)lands.GetValueOrDefault(head) * 100 / total);
+    }
+
+    /// <summary>這一段征服時代的期限（輪替的照輪替表；指定、不再輪替的從開始算 <see cref="TempManualYears"/> 年）。</summary>
+    public static int Deadline(DemoAgeSpan span)
+    {
+        ArgumentNullException.ThrowIfNull(span);
+        return span.Manual ? (int)Math.Min(span.ToWeek, (long)span.FromWeek + TempManualYears * WeeksPerYear - 1) : span.ToWeek;
+    }
+
+    /// <summary>
+    /// 本週的帝國與天下歸心（接在勢力事件之後；<paramref name="touched"/>＝本週勢力事件已經動到的聚落，不再動）。
+    /// <paramref name="span"/>＝目前的時代（不是征服時代時只檢查帝國是否崩潰）。
+    /// </summary>
+    public static IReadOnlyList<DemoSettlementEvent> Advance(int week, TimeSpan worldTime, DemoAgeSpan span, DemoRealms.Fold fold,
+        IReadOnlyDictionary<int, int> lands, DemoWorldSites sites, Func<int, bool> alive, IReadOnlySet<int> touched, long nextEventId)
+    {
+        ArgumentNullException.ThrowIfNull(span);
+        ArgumentNullException.ThrowIfNull(fold);
+        ArgumentNullException.ThrowIfNull(lands);
+        ArgumentNullException.ThrowIfNull(sites);
+        ArgumentNullException.ThrowIfNull(alive);
+        ArgumentNullException.ThrowIfNull(touched);
+        var events = new List<DemoSettlementEvent>();
+        var byId = sites.Settlements.ToDictionary(s => s.Id);
+        string Name(int id) => byId.TryGetValue(id, out var s) ? s.Name : $"#{id}";
+        void Add(int settlementId, DemoSettlementEventKind kind, long count, string cause)
+            => events.Add(new DemoSettlementEvent(week, worldTime, settlementId, Name(settlementId), kind, count, cause + "【TEMP】",
+                EventId: checked(nextEventId + events.Count)));
+
+        // ① 帝國還在不在：頭被併、亡國，或土地掉到 TempEmpireKeepPercent% 以下就分崩離析。
+        if (fold.EmpireHead is { } emperor)
+        {
+            var share = SharePercent(lands, emperor);
+            if (!alive(emperor) || fold.Liege.ContainsKey(emperor) || share < TempEmpireKeepPercent)
+            {
+                Add(emperor, DemoSettlementEventKind.EmpireFell, Math.Max(0, share),
+                    !alive(emperor) ? $"{Name(emperor)}帝國的都城陷落，帝國分崩離析"
+                    : fold.Liege.ContainsKey(emperor) ? $"{Name(emperor)}失去了帝位，帝國分崩離析"
+                    : $"{Name(emperor)}帝國的國土只剩 {share}%，帝國分崩離析");
+                return events;
+            }
+        }
+        if (span.Age != DemoAge.Conquest || Hegemon(lands) is not { } hegemon || !alive(hegemon))
+            return events;
+        var lord = new Dictionary<int, int>(lands);
+        var total = lord.Values.Sum();
+        int Share() => total == 0 ? 0 : (int)((long)lord.GetValueOrDefault(hegemon) * 100 / total);
+        void Proclaim(string how)
+        {
+            if (fold.EmpireHead == hegemon || events.Any(e => e.Kind == DemoSettlementEventKind.EmpireProclaimed))
+                return;
+            Add(hegemon, DemoSettlementEventKind.EmpireProclaimed, Share(), $"{Name(hegemon)}{how}一統天下，建立{Name(hegemon)}帝國（國土 {Share()}%）");
+        }
+        if (Share() >= TempTargetPercent)
+        {
+            Proclaim("");
+            return events;
+        }
+        var deadline = Deadline(span);
+        var left = deadline - week; // 到期限還有幾週（0＝最後一週）
+        var final = left >= 0 && left < TempFinalWeeks;
+        var yearly = !final && left >= 0 && left < TempFinalYears * WeeksPerYear && left % WeeksPerYear == 0;
+        if (!final && !yearly)
+            return events;
+        // 歸附的順序：離霸主最近的獨立勢力先（同距離土地少的先、編號小的先）。
+        var own = sites.Settlements.Where(s => alive(s.Id) && DemoRealms.Top(s.Id, fold.Liege) == hegemon).ToList();
+        int Distance(int head)
+        {
+            var theirs = sites.Settlements.Where(s => alive(s.Id) && DemoRealms.Top(s.Id, fold.Liege) == head).ToList();
+            return own.Count == 0 || theirs.Count == 0 ? int.MaxValue
+                : theirs.Min(t => own.Min(o => DemoHexWorld.Distance(new DemoCellRef(o.Column, o.Row), new DemoCellRef(t.Column, t.Row))));
+        }
+        var rivals = lord.Keys.Where(h => h != hegemon && alive(h) && !fold.Liege.ContainsKey(h) && !touched.Contains(h)
+                && (final || !fold.Struggles.Values.Any(s => s.LiegeId == h || s.VassalId == h)))
+            .Select(h => (Head: h, Distance: Distance(h), Land: lord[h]))
+            .OrderBy(x => x.Distance).ThenBy(x => x.Land).ThenBy(x => x.Head).ToList();
+        foreach (var (head, _, land) in rivals)
+        {
+            if (Share() >= TempTargetPercent)
+                break;
+            Add(head, DemoSettlementEventKind.VassalJoined, hegemon, final
+                ? $"征服時代將盡，{Name(head)}歸附{Name(hegemon)}，天下歸一"
+                : $"天下歸心，{Name(head)}望風歸附霸主{Name(hegemon)}");
+            lord[hegemon] = lord.GetValueOrDefault(hegemon) + land;
+            lord.Remove(head);
+            if (yearly)
+                break;
+        }
+        if (Share() >= TempTargetPercent)
+            Proclaim("");
+        return events;
+    }
+}

@@ -51,9 +51,9 @@ public sealed class DemoAgesTests
         Assert.Equal(DemoAges.TempFrostSourcePercent, DemoAges.SourcePercent(DemoAge.Frost));
         Assert.Equal(DemoAges.TempMiracleResearchPercent, DemoAges.ResearchPercent(DemoAge.Miracle));
         Assert.Equal(DemoAges.TempMiracleSoldierLevels, DemoAges.SoldierLevels(DemoAge.Miracle));
-        Assert.All(Enum.GetValues<DemoAge>().Where(a => a != DemoAge.Frost), a => Assert.Equal(0, DemoAges.SourcePercent(a)));
+        Assert.All(Enum.GetValues<DemoAge>().Where(a => a is not DemoAge.Frost and not DemoAge.Conquest), a => Assert.Equal(0, DemoAges.SourcePercent(a))); // 第 08-98 章：征服時代增產
         Assert.All(Enum.GetValues<DemoAge>().Where(a => a != DemoAge.Miracle), a => Assert.Equal(100, DemoAges.ResearchPercent(a)));
-        Assert.All(Enum.GetValues<DemoAge>().Where(a => a != DemoAge.Miracle), a => Assert.Equal(0, DemoAges.SoldierLevels(a)));
+        Assert.All(Enum.GetValues<DemoAge>().Where(a => a is not DemoAge.Miracle and not DemoAge.Conquest), a => Assert.Equal(0, DemoAges.SoldierLevels(a))); // 第 08-98 章：征服時代士兵 +1
         bool None(string _) => false;
         Assert.Equal(DemoCombat.Force(1000, DemoSettlementTier.Town, None).SoldierLevel + 1,
             DemoCombat.Force(1000, DemoSettlementTier.Town, None, extraLevels: DemoAges.SoldierLevels(DemoAge.Miracle)).SoldierLevel);
@@ -189,5 +189,28 @@ public sealed class DemoAgesTests
         Assert.Equal(DemoAges.TempMonsterLevels, DemoAges.MonsterLevels(DemoAge.Monster));
         Assert.All(Enum.GetValues<DemoAge>().Where(a => a != DemoAge.Monster), a => Assert.Equal(0, DemoAges.MonsterLevels(a)));
         Assert.True(DemoMonsters.SwarmPercent(DemoAge.Monster) > DemoMonsters.SwarmPercent(DemoAge.Dark));
+    }
+
+    /// <summary>第 08-98 章：征服時代最早第 80 年才輪到；怪物、天災減少，增產、士兵與戰爭增加。</summary>
+    [Fact]
+    public void ConquestAgeComesLateCalmsTheWildsAndFeedsTheWars()
+    {
+        foreach (var seed in new ulong[] { 1, 2, 3, 4, 5, 42 })
+            Assert.All(DemoAges.Schedule(RngRegistry.Create(seed), 1000).Where(s => s.Age == DemoAge.Conquest),
+                s => Assert.True(s.FromYear >= DemoAges.TempConquestFirstYear));
+        Assert.Equal(DemoAges.TempConquestDungeonPercent, DemoAges.DungeonPercent(DemoAge.Conquest));
+        Assert.Equal(DemoAges.TempConquestDisasterPercent, DemoAges.DisasterPercent(DemoAge.Conquest));
+        Assert.Equal(DemoAges.TempConquestDisasterPercent, DemoAges.FirePercent(DemoAge.Conquest));
+        Assert.Equal(DemoAges.TempConquestSourcePercent, DemoAges.SourcePercent(DemoAge.Conquest));
+        Assert.Equal(DemoAges.TempConquestWarPercent, DemoAges.WarPercent(DemoAge.Conquest));
+        Assert.Equal(1, DemoAges.SoldierLevels(DemoAge.Conquest));
+        Assert.True(DemoMonsters.SwarmPercent(DemoAge.Conquest) < DemoMonsters.SwarmPercent(DemoAge.Hope));
+        Assert.All(Enum.GetValues<DemoAge>().Where(a => a != DemoAge.Conquest), a =>
+        {
+            Assert.Equal(100, DemoAges.WarPercent(a));
+            Assert.Equal(100, DemoAges.DisasterPercent(a));
+            Assert.Equal(0, DemoAges.SoldierPercent(a));
+            Assert.Equal(0, DemoAges.OreRange(a));
+        });
     }
 }

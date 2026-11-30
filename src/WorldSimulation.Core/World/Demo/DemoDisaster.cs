@@ -101,7 +101,7 @@ public static class DemoDisasters
 
     /// <summary>本週的天災（不是天災週、空池、門檻或機率不過、沒有合格聚落＝空；最多 1 件）。</summary>
     public static IReadOnlyDictionary<int, DemoDisasterStrike> Roll(int week, DemoEra era, long worldPopulation, DemoHexWorld map,
-        DemoWorldSites sites, IEnumerable<int> livingIds, RngRegistry rng)
+        DemoWorldSites sites, IEnumerable<int> livingIds, RngRegistry rng, int chancePercent = 100) // 第 08-98 章：征服時代天災減半
     {
         ArgumentNullException.ThrowIfNull(map);
         ArgumentNullException.ThrowIfNull(sites);
@@ -122,7 +122,7 @@ public static class DemoDisasters
             pick -= c.Weight;
         }
         // ② 門檻與機率；③ 合格聚落中選一個。任何一關不過：當年沒有天災，不重抽。
-        if (worldPopulation < chosen.MinWorldPopulation || (int)(Draw(rng, year, 1) % 100UL) >= TempChancePercent)
+        if (worldPopulation < chosen.MinWorldPopulation || (int)(Draw(rng, year, 1) % 100UL) >= TempChancePercent * chancePercent / 100)
             return result;
         var eligible = livingIds.OrderBy(i => i).Select(i => sites.Settlements.First(x => x.Id == i))
             .Where(s => Eligible(chosen.Kind, map, s)).ToList();

@@ -748,6 +748,7 @@ public partial class DemoHexMap
         DemoAge.Chaos => (new Color(1.02f, 0.78f, 0.76f, 0.35f), 0.20f, 0f),
         DemoAge.Miracle => (new Color(1.04f, 1.00f, 0.92f, 0.20f), 0f, 1f),
         DemoAge.Monster => (new Color(0.92f, 0.62f, 0.66f, 0.50f), 0.40f, 0f), // 第 08-95 章：魔物時代整片偏暗紅、四角壓暗
+        DemoAge.Conquest => (new Color(1.08f, 0.98f, 0.82f, 0.30f), 0.12f, 0.6f), // 第 08-98 章：征服時代偏暖金、淡淡的金光
         _ => (new Color(1f, 1f, 1f, 0f), 0f, 0f)
     };
 }

@@ -41,7 +41,8 @@ public static partial class DemoRealms
 
     /// <summary>第 08-79 章：征服戰爭本週（圍城）交戰的雙方兵力與優勢加減。</summary>
     public static DemoBattleOdds Odds(DemoWar war, DemoWarStatus status, Fold fold, DemoWorldSites sites, Func<int, long> residents,
-        Func<int, DemoTrait>? temper = null, DemoHexWorld? map = null, Func<int, string?>? heroOf = null, Func<int, DemoDefense>? defense = null)
+        Func<int, DemoTrait>? temper = null, DemoHexWorld? map = null, Func<int, string?>? heroOf = null, Func<int, DemoDefense>? defense = null,
+        int hegemon = 0) // 第 08-98 章：征服時代的霸主
     {
         ArgumentNullException.ThrowIfNull(war);
         ArgumentNullException.ThrowIfNull(status);
@@ -66,6 +67,10 @@ public static partial class DemoRealms
             defend.Add(new DemoBattleFactor("領袖性格", defendTrait));
         if (heroOf?.Invoke(besieged) is { } defendHero)
             defend.Add(new DemoBattleFactor($"英雄{defendHero}守城", TempHeroBattlePercent));
+        if (hegemon != 0 && war.AttackerId == hegemon) // 第 08-98 章
+            attack.Add(new DemoBattleFactor("霸主", DemoUnification.TempHegemonBattlePercent));
+        if (hegemon != 0 && Top(besieged, fold.Liege) == hegemon)
+            defend.Add(new DemoBattleFactor("霸主", DemoUnification.TempHegemonBattlePercent));
         return new DemoBattleOdds(besieged, RealmArmy(war.AttackerId, fold.Liege, alive, residents),
             RealmArmy(Top(war.TargetId, fold.Liege), fold.Liege, alive, residents), attack, defend);
     }

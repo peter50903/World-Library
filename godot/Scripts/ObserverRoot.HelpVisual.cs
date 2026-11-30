@@ -39,6 +39,7 @@ public partial class ObserverRoot
         HelpRow(legend, HelpSwatch(new Color(0.95f, 0.78f, 0.30f)), "王冠＝王國的首都；金色小旗＝其他勢力之首");
         HelpRow(legend, HelpIcon(PixelParts.Texture("b11_sym_battle")), "戰鬥徽章：左右是雙方勢力色，下方優劣條、兩側兵力與本週死傷、最下一行戰爭分數與階段");
         HelpRow(legend, HelpIcon(PixelParts.Texture("ic_stat_33")), "地下城：暗紅圓章，上方金點＝等級，右下數字＝怪物數（滿員變紅、外圈閃＝獸潮將至）");
+        HelpRow(legend, HelpIcon(PixelParts.Texture("ic_stat_23")), "征服時代：左上卡片是霸主的國土 %（一統要 80%）；稱帝後寫「某某帝國」");
         HelpRow(legend, HelpSwatch(new Color(0.42f, 0.03f, 0.07f)), "魔王國（魔物時代）：整片深紅、黑紅粗邊；王座頭上黑王冠、插魔王旗；紅叉＝魔物佔領地（不能重建）");
         HelpRow(legend, HelpSwatch(new Color(0.36f, 0.62f, 0.98f)), "藍色虛線＝人出兵討伐怪物；紅色＝怪物襲擊；金色＝叛亂；鋼藍＝征服戰爭的野戰");
         HelpRow(legend, HelpIcon(PixelParts.Texture("ic_stat_16")), "聖地：金色光圈；「聖地·N 教爭奪」＝好幾個信仰奉它為聖地");

@@ -249,6 +249,10 @@ public static class DemoWorldChronicle
                     // 第 08-96 章：魔王國興起、覆滅是世界大事（跟開戰同一級）。
                     AddWorld(e.Week, WeightWar, DemoChronicleCategory.Wilds, e.EventId, Name(e.SettlementId), T(" 附近，" + DemoPlayerDetail.Clean(e.Cause)));
                     break;
+                case DemoSettlementEventKind.EmpireProclaimed: // 第 08-98 章：一統、帝國崩潰是世界大事（跟征服同一級）
+                case DemoSettlementEventKind.EmpireFell:
+                    AddWorld(e.Week, WeightConquest, DemoChronicleCategory.Realm, e.EventId, Name(e.SettlementId), T(" " + DemoPlayerDetail.Clean(e.Cause)));
+                    break;
                 case DemoSettlementEventKind.DemonOccupied:
                     Add(e.Week, DemoChronicleLevel.Major, DemoChronicleCategory.Wilds, e.EventId, Name(e.SettlementId), T(" " + DemoPlayerDetail.Clean(e.Cause)));
                     break;

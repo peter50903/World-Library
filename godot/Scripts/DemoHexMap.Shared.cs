@@ -36,6 +36,12 @@ public partial class DemoHexMap
     public IReadOnlyDictionary<int, string> CultureNames { get; set; } = new Dictionary<int, string>();
     public IReadOnlyDictionary<int, string> FaithNames { get; set; } = new Dictionary<int, string>();
 
+    /// <summary>第 08-98 章：大一統的帝國（頂層聚落；沒有＝null；名字寫「某某帝國」）。</summary>
+    public int? Empire { get; set; }
+
+    /// <summary>第 08-98 章：勢力的稱號（帝國、王國；其他＝null）。</summary>
+    public string? RealmRank(int head) => Empire == head ? "帝國" : Kingdoms.Contains(head) ? "王國" : null;
+
     /// <summary>第 08-24 章：王國的首都（政治地圖的勢力名字寫「某某王國」；ObserverRoot 刷新時注入）。</summary>
     public IReadOnlySet<int> Kingdoms { get; set; } = new HashSet<int>();
 
@@ -78,7 +84,7 @@ public partial class DemoHexMap
         string Name(int id) => Sites?.Settlements.FirstOrDefault(s => s.Id == id) is { } s && SettlementScale.TryGetValue(id, out var scale)
             ? DemoSettlementHistory.TitledName(s, scale.Item2) : $"#{id}";
         // 第 08-77 章：寫出勢力的等級與臣屬數（王國／城市勢力／城鎮勢力…，CK3 的頭銜等級）。
-        var rank = Kingdoms.Contains(owner.RealmId) ? "王國"
+        var rank = RealmRank(owner.RealmId) is { } title ? title // 第 08-98 章：帝國
             : SettlementScale.TryGetValue(owner.RealmId, out var headScale) ? DemoSettlementHistory.TierName(headScale.Tier) + "勢力" : "勢力";
         var vassals = Sites?.Settlements.Count(s => !s.IsRuin && s.Id != owner.RealmId && Territory.RealmOf(s.Id) == owner.RealmId) ?? 0;
         var realm = $"{rank}·臣屬 {vassals} 個聚落";

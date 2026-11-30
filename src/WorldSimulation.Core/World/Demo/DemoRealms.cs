@@ -64,6 +64,9 @@ public sealed record DemoRealmContext(
     /// <summary>第 08-45 章：地圖（行軍路線與週數）；沒給＝不行軍，開戰下一週就在城下交戰（測試）。</summary>
     public DemoHexWorld? Map { get; init; }
 
+    /// <summary>第 08-98 章：征服時代的霸主（土地最多的勢力；不是征服時代＝null）。</summary>
+    public int? Hegemon { get; init; }
+
     /// <summary>兩個信仰的敵意（同一個＝0）。</summary>
     public int HostilityOf(int a, int b) => a == b ? 0 : FaithHostility?.Invoke(a, b) ?? 2;
 
@@ -130,6 +133,11 @@ public static partial class DemoRealms
 
         public int? JoinedWeek(int settlementId) => _joinedWeek.TryGetValue(settlementId, out var w) ? w : null;
 
+        /// <summary>第 08-98 章：大一統的帝國（頂層聚落；沒有＝null）與稱帝的週。</summary>
+        public int? EmpireHead { get; private set; }
+
+        public int EmpireWeek { get; private set; }
+
         /// <summary>剛被鎮壓（停戰中）。</summary>
         public bool Calm(int settlementId, int week) => _truceUntil.TryGetValue(settlementId, out var until) && week < until;
 
@@ -157,6 +165,13 @@ public static partial class DemoRealms
                     break;
                 case DemoSettlementEventKind.FactionJoined:
                     _faction[id] = ((int)e.Count, e.Week);
+                    break;
+                case DemoSettlementEventKind.EmpireProclaimed: // 第 08-98 章
+                    EmpireHead = id;
+                    EmpireWeek = e.Week;
+                    break;
+                case DemoSettlementEventKind.EmpireFell when EmpireHead == id:
+                    EmpireHead = null;
                     break;
                 case DemoSettlementEventKind.FactionLeft:
                     _faction.Remove(id);
@@ -301,7 +316,8 @@ public static partial class DemoRealms
         Func<int, DemoTrait>? temper = null, // 第 08-10h 章：聚落領袖的性格（勇猛、怯懦改變對方的死傷）
         DemoHexWorld? map = null, // 第 08-22b 章：地形（守方據守丘陵、森林，攻方渡河）
         Func<int, string?>? heroOf = null, // 第 08-22f 章：聚落在世的英雄（名字；沒有＝null）帶兵
-        Func<int, DemoDefense>? defense = null) // 第 08-34 章：戰爭目標的城牆讓攻方死傷變少
+        Func<int, DemoDefense>? defense = null, // 第 08-34 章：戰爭目標的城牆讓攻方死傷變少
+        int hegemon = 0) // 第 08-98 章：征服時代的霸主（交戰死傷加成；0＝沒有）
     {
         ArgumentNullException.ThrowIfNull(fold);
         ArgumentNullException.ThrowIfNull(sites);
@@ -321,7 +337,7 @@ public static partial class DemoRealms
                 strikes[s.LiegeId] = new DemoDisasterStrike(s.LiegeId, DemoSettlementEventKind.SecessionBattle,
                     Deaths(rebels * DemoTraits.BattlePercent(temper?.Invoke(s.VassalId) ?? DemoTrait.None) / 100, residents(s.LiegeId), 3), s.Civil ? $"出兵討伐作亂的{Name(s.VassalId)}" : $"出兵鎮壓叛離的{Name(s.VassalId)}");
         }
-        ConquestBattles(week, fold, sites, residents, taken, rng, strikes, temper, map, heroOf, defense); // 第 08-19e 章
+        ConquestBattles(week, fold, sites, residents, taken, rng, strikes, temper, map, heroOf, defense, hegemon); // 第 08-19e 章
         return strikes;
     }
 

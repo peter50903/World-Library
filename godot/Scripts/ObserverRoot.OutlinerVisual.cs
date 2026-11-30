@@ -141,7 +141,7 @@ public partial class ObserverRoot
         foreach (var child in _outlineSections.GetChildren())
             child.QueueFree();
         string Titled(int id) => _world.Sites.Settlements.FirstOrDefault(s => s.Id == id) is { } s
-            ? (_hexMap.Kingdoms.Contains(id) ? s.Name + "王國" : DemoSettlementHistory.TitledName(s, _world.ChronicleOf(id).Tier)) : $"#{id}";
+            ? (_hexMap.RealmRank(id) is { } title ? s.Name + title : DemoSettlementHistory.TitledName(s, _world.ChronicleOf(id).Tier)) : $"#{id}"; // 第 08-98 章：帝國
 
         var most = Math.Max(1, realms.FirstOrDefault().Count);
         AddOutlineSection("勢力", realms.Count, realms.Take(TempOutlineRows).Select(r => OutlineRow(
