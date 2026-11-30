@@ -134,7 +134,7 @@ public partial class ObserverRoot
         var signature = string.Join(";", realms.Take(TempOutlineRows).Select(r => $"{r.Head}:{r.Count}")) + "|"
             + string.Join(";", nests.Take(TempOutlineRows).Select(n => $"{n.Dungeon.Name}:{n.Monsters}")) + "|"
             + string.Join(";", holy.Take(TempOutlineRows).Select(h => $"{h.Key}:{h.Value.Count}:{_hexMap.HolySiteFaiths.GetValueOrDefault(h.Key)}"))
-            + "|" + string.Join(",", _outlineOpen.Values);
+            + "|" + string.Join(",", _outlineOpen.Values) + "|" + _hexMap.DemonRealm?.ThroneCellId; // 第 08-96 章
         if (signature == _outlineSignature)
             return;
         _outlineSignature = signature;
@@ -153,7 +153,8 @@ public partial class ObserverRoot
             var cap = Math.Max(1, DemoMonsters.Cap(n.Dungeon));
             var full = n.Monsters >= cap;
             var lair = n.Dungeon.Cell;
-            return OutlineRow(Icon("ic_stat_33"), $"{n.Dungeon.Name} {new string('●', Math.Clamp(n.Dungeon.Layers, 1, 5))}", n.Monsters / (float)cap,
+            var seat = _hexMap.DemonRealm?.ThroneCellId == n.CellId ? "魔王・" : ""; // 第 08-96 章：魔王的巢穴
+            return OutlineRow(Icon("ic_stat_33"), $"{seat}{n.Dungeon.Name} {new string('●', Math.Clamp(n.Dungeon.Layers, 1, 5))}", n.Monsters / (float)cap,
                 full ? new Color(0.78f, 0.12f, 0.08f) : new Color(0.45f, 0.12f, 0.12f), $"{n.Monsters} 隻", () =>
                 {
                     if (_world.Map.Contains(lair.Column, lair.Row))

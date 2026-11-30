@@ -197,6 +197,7 @@ void fragment() {
 	int gid[4];
 	int ter[4];
 	float blight[4];
+	float demon[4]; // 第 08-96 章：魔王國的領地
 	int nest[4];
 	float sdc[4]; // 第 08-41 章：到海岸的有號距離（格；海為正、陸為負）
 	for (int k = 0; k < 4; k++) {
@@ -206,6 +207,7 @@ void fragment() {
 			gid[k] = 65535;
 			ter[k] = 2;
 			blight[k] = 0.0;
+			demon[k] = 0.0;
 			nest[k] = 0;
 			float edge_sd = (texelFetch(land, clamp(at, ivec2(0), size - ivec2(1)), 0).b * 255.0 - 128.0) / 8.0;
 			// 第 08-62 章：地圖外一律是海；邊上是陸地時取它的鏡像（陸地 -3 → 地圖外 +3），海岸線剛好落在地圖邊界上，
@@ -219,6 +221,7 @@ void fragment() {
 			ter[k] = int(b.r * 255.0 + 0.5);
 			nest[k] = int(b.g * 255.0 + 0.5);
 			blight[k] = nest[k] > 0 ? 1.0 : 0.0;
+			demon[k] = b.a < 0.75 ? 1.0 : 0.0;
 			sdc[k] = (b.b * 255.0 - 128.0) / 8.0;
 		}
 	}
@@ -293,9 +296,11 @@ void fragment() {
 	hill = lw > 0.0 ? hill / lw : 0.0;
 	forest = lw > 0.0 ? forest / lw : 0.0;
 	float bl = 0.0;
+	float dm = 0.0;
 	float ns = 0.0;
 	for (int k = 0; k < 4; k++) {
 		bl += ws[k] * blight[k];
+		dm += ws[k] * demon[k];
 		if (sel_nest > 0 && nest[k] == sel_nest) ns += ws[k];
 	}
 	// 很淡的低頻明暗（不再有高頻顆粒與草地雜斑）。
@@ -462,6 +467,12 @@ void fragment() {
 	float bmask = smoothstep(0.42, 0.58, bl);
 	float stripes = step(0.5, fract((c.x + c.y) * 2.5));
 	col = mix(col, mix(vec3(0.30, 0.06, 0.07), vec3(0.20, 0.03, 0.04), stripes), bmask * 0.55);
+	// 第 08-96 章：魔王國——整片深紅、邊界黑紅粗線（跟勢力一樣是一整片，遠看也看得到）。
+	float dmask = smoothstep(0.42, 0.58, dm);
+	col = mix(col, vec3(0.42, 0.03, 0.07), dmask * 0.62);
+	float dd = abs(dm - 0.5) / max(fwidth(dm), 1e-4);
+	float dedge = (1.0 - smoothstep(1.6, 3.4, dd)) * step(0.001, dm) * step(dm, 0.999);
+	col = mix(col, vec3(0.10, 0.0, 0.02), dedge * 0.9);
 	// 第 08-31 章：選到的怪物地盤——整片提亮、邊緣金色（跟選到的勢力範圍一樣，不畫格子的方框）。
 	if (sel_nest > 0) {
 		float nmask = smoothstep(0.42, 0.58, ns);

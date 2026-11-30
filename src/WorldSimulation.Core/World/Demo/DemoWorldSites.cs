@@ -350,6 +350,35 @@ public sealed class DemoWorldSites
         return _byCell.GetValueOrDefault((column, row));
     }
 
+    private Dictionary<(int, int), List<DemoSettlement>>? _allByCell;
+
+    /// <summary>
+    /// 第 08-96 章：某格在第 <paramref name="week"/> 週結算時的聚落——取法同 <see cref="SettlementAt"/>，但只看當時已建立的聚落
+    /// （<c>FoundedWeek &lt; week</c>），當時已成遺跡的（<c>RuinedWeek &lt; week</c>）才算遺跡。進行中的世界結果與 <see cref="SettlementAt"/> 相同；
+    /// 讀檔驗證拿最後的聚落清單重算較早的週時，遺跡上後來重建的聚落不會被算進去。
+    /// </summary>
+    public DemoSettlement? SettlementAtWeek(int column, int row, int week)
+    {
+        if (_allByCell is null)
+        {
+            var index = new Dictionary<(int, int), List<DemoSettlement>>(Settlements.Count);
+            foreach (var s in Settlements)
+            {
+                if (!index.TryGetValue((s.Column, s.Row), out var list))
+                    index[(s.Column, s.Row)] = list = new List<DemoSettlement>(1);
+                list.Add(s);
+            }
+            _allByCell = index;
+        }
+        if (!_allByCell.TryGetValue((column, row), out var here))
+            return null;
+        DemoSettlement? found = null;
+        foreach (var s in here)
+            if (s.FoundedWeek < week && (found is null || found.IsRuin && found.RuinedWeek < week))
+                found = s;
+        return found;
+    }
+
     /// <summary>第 12-2i 章：還留在地上的遺跡（上面沒有重建別的聚落）。</summary>
     public bool IsStandingRuin(DemoSettlement settlement)
     {

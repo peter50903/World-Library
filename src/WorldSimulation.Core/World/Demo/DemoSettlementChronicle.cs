@@ -108,6 +108,7 @@ public sealed record DemoSettlementChronicle(
             or DemoSettlementEventKind.DungeonAppeared or DemoSettlementEventKind.MiningBegan or DemoSettlementEventKind.OreExhausted
             or DemoSettlementEventKind.MonsterRaid or DemoSettlementEventKind.MonsterHunt or DemoSettlementEventKind.MonsterSwarm
             or DemoSettlementEventKind.ExpeditionSetOut or DemoSettlementEventKind.SwarmSetOut or DemoSettlementEventKind.ExpeditionReturned // 第 08-50 章
+            or DemoSettlementEventKind.DemonRealmRose or DemoSettlementEventKind.DemonRealmFell or DemoSettlementEventKind.DemonOccupied // 第 08-96 章
             or DemoSettlementEventKind.VassalJoined or DemoSettlementEventKind.SecessionArmed or DemoSettlementEventKind.SecessionPeaceful
             or DemoSettlementEventKind.Independence or DemoSettlementEventKind.SecessionFailed or DemoSettlementEventKind.FactionJoined
             or DemoSettlementEventKind.WarDeclared or DemoSettlementEventKind.Conquered or DemoSettlementEventKind.WarEnded
@@ -128,7 +129,8 @@ public sealed record DemoSettlementChronicle(
                 DemoSettlementEventKind.Heatwave or DemoSettlementEventKind.Wildfire => DemoPlayerDetail.Clean(e.Cause), // 第 12-1 章 C3b
                 DemoSettlementEventKind.MiningBegan or DemoSettlementEventKind.OreExhausted => DemoPlayerDetail.Clean(e.Cause), // 第 08-16 章第 14 節
                 DemoSettlementEventKind.MonsterRaid or DemoSettlementEventKind.MonsterHunt or DemoSettlementEventKind.MonsterSwarm
-                    or DemoSettlementEventKind.ExpeditionSetOut or DemoSettlementEventKind.SwarmSetOut or DemoSettlementEventKind.ExpeditionReturned => DemoPlayerDetail.Clean(e.Cause), // 第 12-2、08-50 章
+                    or DemoSettlementEventKind.ExpeditionSetOut or DemoSettlementEventKind.SwarmSetOut or DemoSettlementEventKind.ExpeditionReturned
+                    or DemoSettlementEventKind.DemonRealmRose or DemoSettlementEventKind.DemonRealmFell or DemoSettlementEventKind.DemonOccupied => DemoPlayerDetail.Clean(e.Cause), // 第 12-2、08-50、08-96 章
                 DemoSettlementEventKind.VassalJoined or DemoSettlementEventKind.SecessionArmed or DemoSettlementEventKind.SecessionPeaceful
                     or DemoSettlementEventKind.Independence or DemoSettlementEventKind.SecessionFailed or DemoSettlementEventKind.FactionJoined
                     or DemoSettlementEventKind.WarDeclared or DemoSettlementEventKind.Conquered or DemoSettlementEventKind.WarEnded

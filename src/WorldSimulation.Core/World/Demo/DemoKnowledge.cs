@@ -371,7 +371,7 @@ public static class DemoKnowledge
     /// <summary>第 08-14 章第 1 節：技術、文化、狩獵的來源加成（以本月第一週為準，同一個月內不變，可沿用）。</summary>
     public static long BoostPercent(DemoKnowledgeState state, DemoWorldSites sites, DemoHexWorld map, DemoCatchmentFoodSource source, int week,
         Func<int, int, IReadOnlyCollection<string>>? traitsAt = null, Func<int, int, bool>? huntingAt = null)
-        => Boosts(state, sites, map, source, BoostWeek(week), traitsAt, huntingAt);
+        => Boosts(state, sites, map, source, BoostWeek(week), traitsAt, huntingAt, week);
 
     /// <summary>第 08-13 章第 5 節：每個技術的前置技術編號（前置檢查每週每聚落每技術都做；原本每次依名稱查表）。</summary>
     private static readonly Lazy<int[][]> ParentIndexes = new(() =>
@@ -385,7 +385,7 @@ public static class DemoKnowledge
         TempCultureSourceBonuses.GroupBy(b => b.Kind).ToDictionary(g => g.Key, g => g.ToArray());
 
     private static long Boosts(DemoKnowledgeState state, DemoWorldSites sites, DemoHexWorld map, DemoCatchmentFoodSource source, int week,
-        Func<int, int, IReadOnlyCollection<string>>? traitsAt, Func<int, int, bool>? huntingAt)
+        Func<int, int, IReadOnlyCollection<string>>? traitsAt, Func<int, int, bool>? huntingAt, int presentWeek)
     {
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(sites);
@@ -399,10 +399,11 @@ public static class DemoKnowledge
             return 0;
         var origin = map.GetCell(source.Column, source.Row);
         var nearby = new List<DemoSettlement>(2);
-        if (sites.SettlementAt(origin.Column, origin.Row) is { } own)
+        // 第 08-96 章：鄰近的聚落看那一週結算時在地上的（讀檔驗證用最後的聚落清單重算較早的週，遺跡上後來重建的不算）。
+        if (sites.SettlementAtWeek(origin.Column, origin.Row, presentWeek) is { } own)
             nearby.Add(own);
         foreach (var c in map.Neighbors(origin))
-            if (sites.SettlementAt(c.Column, c.Row) is { } s)
+            if (sites.SettlementAtWeek(c.Column, c.Row, presentWeek) is { } s)
                 nearby.Add(s);
         if (nearby.Count == 0)
             return 0;

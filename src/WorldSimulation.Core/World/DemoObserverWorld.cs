@@ -863,6 +863,22 @@ public sealed partial class DemoObserverWorld
         }).ToList();
     }
 
+    /// <summary>
+    /// 第 08-96 章：目前的魔王國（沒有＝null；<see cref="DemoDemonRealm.Members"/> 是本週聽命於魔王的地下城）。
+    /// </summary>
+    public DemoDemonRealm? DemonRealm() => DemonRealm(MonsterNests(CommittedWeeks)); // 先把怪物的事件餵進去
+
+    /// <summary>第 08-96 章：同 <see cref="DemonRealm()"/>，用已經算好的 <see cref="MonsterNests"/>（同一週）。</summary>
+    public DemoDemonRealm? DemonRealm(IReadOnlyList<DemoMonsterNest> nests)
+    {
+        ArgumentNullException.ThrowIfNull(nests);
+        if (_monsterFold.Demon is not { } realm)
+            return null;
+        var members = DemoDemonRealms.Members(realm.ThroneCellId, nests, Map);
+        var human = Territory().Cells;
+        return realm with { Members = members, Lands = DemoDemonRealms.Lands(members, nests, Map, c => human.ContainsKey(c)) };
+    }
+
     /// <summary>第 08-46 章：一場征服戰爭目前的戰況（行軍到哪、圍哪一座、圍了幾週）。</summary>
     public DemoWarStatus WarStatus(DemoWar war)
         => DemoRealms.Status(war, CommittedWeeks, Map, _sites, Realms().Liege,
@@ -958,6 +974,9 @@ public sealed partial class DemoObserverWorld
                     _sites.Settlements.Where(s => !s.IsRuin && _population.GetValueOrDefault(s.Id) > 0).Select(s => s.Id), _rng);
             // 第 12-2 章：地下城的怪物襲擊與聚落討伐（天災優先；與天災同一欄週帳）。
             var nestsNow = _demography is null || _knowledge.Era == DemoEra.Hope || !laws.Monsters ? Array.Empty<DemoMonsterNest>() : MonsterNests(CommittedWeeks);
+            // 第 08-96 章：本週開始時的魔王國（王座、成員地下城）。
+            var demonNow = nestsNow.Count == 0 ? null : DemonRealm(nestsNow);
+            var demonContext = DemoDemonRealms.Context(demonNow, nestsNow, Map);
             var monsters = nestsNow.Count == 0
                 ? DemoMonsters.Plan.Empty
                 : DemoMonsters.Roll(checked(CommittedWeeks + 1), _knowledge.Era, Map, _sites, id => _population.GetValueOrDefault(id),
@@ -966,9 +985,17 @@ public sealed partial class DemoObserverWorld
                     id => ChronicleOf(id).Tier, AgeAtWeek(checked(CommittedWeeks + 1)), // 第 12-2h 章：獸潮
                     defense: Defense, // 第 08-34 章：城牆、塔樓；第 08-37 章：城堡
                     healPercent: id => BuildingBonus(id).HealPercent, // 第 08-37 章：診療所、醫院
-                    sails: CanSail); // 第 08-42 章：海戰
+                    sails: CanSail, // 第 08-42 章：海戰
+                    demon: demonContext); // 第 08-96 章：魔王軍
             // 第 12-2a 節：怪物佔據的格與地下城所在格不能建村（討伐完畢、範圍消失後才可以）。
             var monsterLand = nestsNow.SelectMany(n => n.Cells.Append(n.Dungeon.Cell)).ToHashSet();
+            // 第 08-96 章：魔王國的國土不能建村；魔物佔領地（被魔王軍攻破的遺跡）在魔王國存在時不能重建。
+            if (demonNow is not null)
+            {
+                monsterLand.UnionWith(demonNow.Lands);
+                foreach (var lost in _sites.Settlements.Where(s => demonNow.Occupied.Contains(s.Id)))
+                    monsterLand.Add(new DemoCellRef(lost.Column, lost.Row));
+            }
             var strikes = monsters.Strikes.Count == 0 ? natural
                 : natural.Concat(monsters.Strikes.Where(kv => !natural.ContainsKey(kv.Key))).ToDictionary(kv => kv.Key, kv => kv.Value);
             // 第 08-19b 章：武力抗爭的交戰（天災、怪物優先；與天災同一欄週帳）。
@@ -1098,6 +1125,17 @@ public sealed partial class DemoObserverWorld
                 // 第 12-2 章：擊殺怪物、地下城沉寂與再生（接在最後）。
                 var monsterEvents = DemoMonsters.Events(monsters, report.Week, report.WorldTime, lifecycle.Outcome.Sites,
                     checked(landNextId + cleared.Count + split.Count + faithEvents.Count + environmentEvents.Count));
+                // 第 08-96 章：魔王國的興起與覆滅（接在怪物事件之後）。
+                if (laws.Monsters && (demonNow is not null || nestsNow.Count > 0))
+                {
+                    var ageNow = AgeAtWeek(report.Week);
+                    var demonEvents = DemoDemonRealms.Advance(report.Week, report.WorldTime, ageNow,
+                        DemoAges.Schedule(_rng, _ageChanges, report.Week)[^1].FromWeek, demonNow, _monsterFold.DemonRoseWeek, nestsNow, monsters,
+                        lifecycle.Outcome.Sites, Map,
+                        checked(landNextId + cleared.Count + split.Count + faithEvents.Count + environmentEvents.Count + monsterEvents.Count));
+                    if (demonEvents.Count > 0)
+                        monsterEvents = monsterEvents.Concat(demonEvents).ToList();
+                }
                 // 第 08-19b 章：歸附、脫離鬥爭與獨立（接在最後；希望時代沒有）。
                 var realmEvents = _knowledge.Era == DemoEra.Hope ? (IReadOnlyList<DemoSettlementEvent>)Array.Empty<DemoSettlementEvent>()
                     : DemoRealms.Advance(report.Week, report.WorldTime, Realms(),

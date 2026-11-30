@@ -80,6 +80,19 @@ public partial class ObserverRoot
             if (_world.Map.Contains(column, row))
                 _hexMap.FocusCell(_world.Map.GetCell(column, row));
         }
+        // 第 08-96 章：魔王國排在所有卡片最前面（點一下移到魔王的巢穴）。
+        if (_hexMap.DemonRealm is { } demon && _hexMap.MonsterNests.FirstOrDefault(n => n.CellId == demon.ThroneCellId) is { } throne)
+        {
+            var members = demon.Members.ToHashSet();
+            var army = _hexMap.MonsterNests.Where(n => members.Contains(n.CellId)).Sum(n => n.Monsters);
+            var seat = throne.Dungeon.Cell;
+            cards.Add(new ConflictCard("ic_stat_33", demon.Name, new Color(0.55f, 0.05f, 0.09f), new Color(0.35f, 0.58f, 0.92f), null,
+                $"巢穴 {demon.Members.Count}・魔物 {army}・佔領 {demon.Occupied.Count}", () =>
+                {
+                    Focus(seat.Column, seat.Row);
+                    ShowDetailAt(seat.Column, seat.Row);
+                }));
+        }
         foreach (var front in _hexMap.WarFronts)
         {
             var key = front.Key;

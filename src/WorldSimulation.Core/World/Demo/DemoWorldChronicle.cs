@@ -244,6 +244,14 @@ public static class DemoWorldChronicle
                     Add(e.Week, DemoChronicleLevel.Major, DemoChronicleCategory.Wilds, e.EventId,
                         Name(e.SettlementId), T(" 附近，" + DemoPlayerDetail.Clean(e.Cause)));
                     break;
+                case DemoSettlementEventKind.DemonRealmRose:
+                case DemoSettlementEventKind.DemonRealmFell:
+                    // 第 08-96 章：魔王國興起、覆滅是世界大事（跟開戰同一級）。
+                    AddWorld(e.Week, WeightWar, DemoChronicleCategory.Wilds, e.EventId, Name(e.SettlementId), T(" 附近，" + DemoPlayerDetail.Clean(e.Cause)));
+                    break;
+                case DemoSettlementEventKind.DemonOccupied:
+                    Add(e.Week, DemoChronicleLevel.Major, DemoChronicleCategory.Wilds, e.EventId, Name(e.SettlementId), T(" " + DemoPlayerDetail.Clean(e.Cause)));
+                    break;
                 case DemoSettlementEventKind.SecessionArmed:
                 case DemoSettlementEventKind.SecessionPeaceful:
                 case DemoSettlementEventKind.Independence:

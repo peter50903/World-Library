@@ -24,7 +24,7 @@ public partial class DemoHexMap
     private ImageTexture? _idsTexture, _landTexture, _paletteTexture, _occupyTexture;
     private (object? Fronts, DemoProvinceMap? Provinces, object? Faiths, object? Territory) _occupyKey;
     private DemoProvinceMap? _provinces;
-    private (DemoHexWorld? World, object? Sites, object? Territory, object? Nests, object? Ruins, object? Scale) _provinceKey;
+    private (DemoHexWorld? World, object? Sites, object? Territory, object? Nests, object? Ruins, object? Scale, object? Demon) _provinceKey;
     private ulong _provincesBuiltMs;
     private bool _provincesStale;
 
@@ -111,6 +111,7 @@ public partial class DemoHexMap
         DrawGroupLabels(origin, cellPx);
         DrawFaithLabelBadges(origin, cellPx); // 第 08-54 章：信仰名字上面的符號
         DrawLairs(origin, cellPx);
+        DrawDemonRealm(origin, cellPx); // 第 08-96 章：魔王國的國名、王冠與旗
         DrawHoldings(origin, cellPx);
         DrawHolySites(origin, cellPx); // 第 08-54 章：聖地
         DrawBattlefields(start, radius); // 第 08-46 章：野戰的戰場
@@ -218,7 +219,7 @@ public partial class DemoHexMap
     {
         if (World is null || Sites is null)
             return;
-        var key = (World, (object?)Sites, (object?)Territory, (object?)MonsterNests, (object?)FadedRuins, (object?)SettlementScale);
+        var key = (World, (object?)Sites, (object?)Territory, (object?)MonsterNests, (object?)FadedRuins, (object?)SettlementScale, (object?)DemonRealm);
         if (_provinces is not null && key.Equals(_provinceKey))
             return;
         var now = Time.GetTicksMsec();
@@ -231,7 +232,8 @@ public partial class DemoHexMap
         _provincesBuiltMs = now;
         _provinceKey = key;
         var visible = Sites.Settlements.Where(s => !s.IsRuin && !FadedRuins.Contains(s.Id));
-        _provinces = DemoProvinceMap.Compute(World, visible, Territory, id => SettlementScale.TryGetValue(id, out var s) ? s.Tier : DemoSettlementTier.Camp, MonsterNests);
+        _provinces = DemoProvinceMap.Compute(World, visible, Territory, id => SettlementScale.TryGetValue(id, out var s) ? s.Tier : DemoSettlementTier.Camp, MonsterNests,
+            DemonRealm is null ? null : DemonCells()); // 第 08-96 章：魔王國的國土是荒野（省份不長進去）
         _provinceIndex.Clear();
         var ids = new SortedSet<int>();
         for (var r = 0; r < World.Rows; r++)
@@ -299,12 +301,13 @@ public partial class DemoHexMap
         }
     }
 
-    /// <summary>地形與怪物地盤（省份變了才重建）：R＝地形（0 草原、1 森林、2 水、3 丘陵；河流算草原）、G＝怪物地盤的編號（1 起；0＝不是）。</summary>
+    /// <summary>地形與怪物地盤（省份變了才重建）：R＝地形（0 草原、1 森林、2 水、3 丘陵；河流算草原）、G＝怪物地盤的編號（1 起；0＝不是）、A＝魔王國的領地（128＝是；第 08-96 章）。</summary>
     private void BuildLand()
     {
         var world = World!;
         var provinces = _provinces!;
         var bytes = new byte[world.Columns * world.Rows * 4];
+        var demon = DemonCells(); // 第 08-96 章：魔王國的領地存在 A（128＝是）
         foreach (var cell in world.Cells)
         {
             var at = (cell.Row * world.Columns + cell.Column) * 4;
@@ -316,7 +319,7 @@ public partial class DemoHexMap
                 _ => 0
             });
             bytes[at + 1] = (byte)Math.Min(255, provinces.NestAt(cell.Column, cell.Row)); // 第 08-31 章：存地盤編號（選到時整片框起）
-            bytes[at + 3] = 255;
+            bytes[at + 3] = (byte)(demon.Contains(new DemoCellRef(cell.Column, cell.Row)) ? 128 : 255);
         }
         var coast = CoastDistance(world, provinces);
         for (var i = 0; i < coast.Length; i++)
@@ -626,6 +629,9 @@ public partial class DemoHexMap
         if (site is not null)
             _tipRows.Insert(0, (IcPlace, place));
         var at = new DemoCellRef(cell.Column, cell.Row);
+        if (DemonRealm is { } demon && DemonCells().Contains(at)) // 第 08-96 章
+            _tipRows.Add((IcDungeon, Sites?.Settlements.FirstOrDefault(s => s.Column == at.Column && s.Row == at.Row && demon.Occupied.Contains(s.Id)) is { } lost
+                ? $"魔物佔領地：{lost.Name}（{demon.Name}）" : $"{demon.Name}的領地"));
         if (home != cell)
             foreach (var nest in MonsterNests)
                 if (nest.Dungeon.Cell == at)

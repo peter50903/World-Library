@@ -280,6 +280,31 @@ public partial class ObserverRoot
         }
         else
             GD.Print($"WORLD_SIM_MAP_SHOT: Front=none Waited={waited}w");
+        // 第 08-96 章：指定魔物時代、推進到魔王國興起（最多兩年），看深紅國界、國名、王冠與魔王旗。
+        world.AgeSetting = DemoAge.Monster;
+        var demonWait = 0;
+        while (world.DemonRealm() is null && demonWait < 104)
+        {
+            for (var d = 0; d < 7; d++)
+                world.AdvanceOneDay();
+            demonWait++;
+        }
+        if (world.DemonRealm() is { } demon && world.MonsterNests(world.CommittedWeeks).FirstOrDefault(n => n.CellId == demon.ThroneCellId) is { } seat)
+        {
+            for (var w = 0; w < 26; w++) // 再推進半年，讓魔王軍出擊
+                for (var d = 0; d < 7; d++)
+                    world.AdvanceOneDay();
+            demon = world.DemonRealm() ?? demon;
+            Refresh();
+            GD.Print($"WORLD_SIM_MAP_SHOT: Demon={demon.Name} Members={demon.Members.Count} Occupied={demon.Occupied.Count} Waited={demonWait}w "
+                + $"Week={world.CommittedWeeks} Alive={world.DemonRealm() is not null}");
+            _hexMap.ZoomToCell(world.Map.GetCell(seat.Dungeon.Cell.Column, seat.Dungeon.Cell.Row), 20f);
+            await Shot("18_demon_realm_far");
+            _hexMap.ZoomToCell(world.Map.GetCell(seat.Dungeon.Cell.Column, seat.Dungeon.Cell.Row), 44f);
+            await Shot("19_demon_realm_mid");
+        }
+        else
+            GD.Print($"WORLD_SIM_MAP_SHOT: Demon=none Waited={demonWait}w");
         GD.Print("WORLD_SIM_MAP_SHOT_OK");
         GetTree().Quit();
     }

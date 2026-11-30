@@ -342,7 +342,14 @@ public enum DemoSettlementEventKind
     SwarmSetOut = 58,
 
     /// <summary>第 08-50 章：遠征軍撤回（攻不下、或各層打完怪物還在；人數欄＝格編號；根因）。</summary>
-    ExpeditionReturned = 59
+    ExpeditionReturned = 59,
+
+    /// <summary>第 08-96 章：魔王國興起、覆滅（人數欄＝王座的地下城格編號；根因）。</summary>
+    DemonRealmRose = 60,
+    DemonRealmFell = 61,
+
+    /// <summary>第 08-96 章：聚落被魔王軍攻破、成為魔物佔領地（人數欄＝王座的地下城格編號；根因）。</summary>
+    DemonOccupied = 62
 }
 
 /// <summary>
@@ -393,6 +400,7 @@ public sealed record DemoSettlementEvent(
                 or DemoSettlementEventKind.MonsterRaid or DemoSettlementEventKind.MonsterHunt or DemoSettlementEventKind.MonsterSlain or DemoSettlementEventKind.MonsterSwarm
                 or DemoSettlementEventKind.DungeonCleared or DemoSettlementEventKind.DungeonAwakened
                 or DemoSettlementEventKind.ExpeditionSetOut or DemoSettlementEventKind.SwarmSetOut or DemoSettlementEventKind.ExpeditionReturned // 第 08-50 章
+                or DemoSettlementEventKind.DemonRealmRose or DemoSettlementEventKind.DemonRealmFell or DemoSettlementEventKind.DemonOccupied // 第 08-96 章
                 or DemoSettlementEventKind.VassalJoined or DemoSettlementEventKind.SecessionArmed or DemoSettlementEventKind.SecessionPeaceful
                 or DemoSettlementEventKind.SecessionBattle or DemoSettlementEventKind.Independence or DemoSettlementEventKind.SecessionFailed
                 or DemoSettlementEventKind.FactionJoined or DemoSettlementEventKind.FactionLeft

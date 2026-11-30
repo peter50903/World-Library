@@ -248,6 +248,11 @@ public static class DemoMonsters
         public Func<int, int, int>? SurgeWeeks { get; init; }
         private readonly Dictionary<int, long> _killsBy = new();
 
+        /// <summary>第 08-96 章：目前的魔王國（沒有＝null；成員地下城另外由目前的地下城推得）與上一次興起的週。</summary>
+        public DemoDemonRealm? Demon { get; private set; }
+
+        public int DemonRoseWeek { get; private set; } = int.MinValue;
+
         /// <summary>第 12-2c 節：這個聚落累計殺了幾隻怪物（紀錄用；第 12-2d 節起不再影響戰力）。</summary>
         public long KillsBy(int settlementId) => _killsBy.GetValueOrDefault(settlementId);
 
@@ -289,7 +294,28 @@ public static class DemoMonsters
                 case DemoSettlementEventKind.DungeonAwakened when dungeonAt(e.Count) is { } awake:
                     _base[e.Count] = (e.Week, Initial(awake), false);
                     break;
+                case DemoSettlementEventKind.DemonRealmRose when dungeonAt(e.Count) is { } seat: // 第 08-96 章
+                    Rebase(seat, e.Count, e.Week);
+                    Demon = new DemoDemonRealm(e.Count, e.Week, DemoDemonRealms.NameOf(e.Count));
+                    DemonRoseWeek = e.Week;
+                    break;
+                case DemoSettlementEventKind.DemonRealmFell when Demon?.ThroneCellId == e.Count:
+                    if (dungeonAt(e.Count) is { } fallen)
+                        Rebase(fallen, e.Count, e.Week);
+                    Demon = null;
+                    break;
+                case DemoSettlementEventKind.DemonOccupied when Demon is { } realm && realm.ThroneCellId == e.Count:
+                    Demon = realm with { Occupied = realm.Occupied.Add(e.SettlementId) };
+                    break;
             }
+        }
+
+        /// <summary>第 08-96 章：從這一週起重新算繁衍（沉寂中的不動）。</summary>
+        private void Rebase(DemoDungeon dungeon, long cellId, int week)
+        {
+            if (_base.TryGetValue(cellId, out var b) && b.Dormant)
+                return;
+            _base[cellId] = (week, Count(dungeon, cellId, week), false);
         }
 
         /// <summary>某週結束時的怪物數。</summary>
@@ -300,7 +326,9 @@ public static class DemoMonsters
                 return 0;
             var weeks = Math.Max(0, week - from);
             var surge = weeks > 0 && SurgeWeeks is { } dark ? dark(from, week) : 0; // 第 12-2j 章：黑暗時代每週算兩週
-            return Math.Min(Cap(dungeon), count + (weeks + surge) / TempSpawnWeeks);
+            // 第 08-96 章：魔王的巢穴召喚得更快（興起、覆滅時重設基準，前後各照各的速度）。
+            var every = Demon?.ThroneCellId == cellId ? Math.Max(1, TempSpawnWeeks / DemoDemonRealms.TempThroneSpawnFactor) : TempSpawnWeeks;
+            return Math.Min(Cap(dungeon), count + (weeks + surge) / every);
         }
 
         public DemoMonsterNest At(DemoDungeon dungeon, long cellId, int week)
@@ -329,6 +357,9 @@ public static class DemoMonsters
 
         /// <summary>第 08-50 章：本週撤回的遠征軍。</summary>
         public IReadOnlyList<(int SettlementId, long CellId, string Text)> Returns { get; init; } = Array.Empty<(int, long, string)>();
+
+        /// <summary>第 08-96 章：本週被魔王軍攻破、成為魔物佔領地的聚落（王座格編號）。</summary>
+        public IReadOnlyList<(int SettlementId, long ThroneCellId, string Text)> Occupied { get; init; } = Array.Empty<(int, long, string)>();
 
         public static Plan Empty { get; } = new(new Dictionary<int, DemoDisasterStrike>(), Array.Empty<(int, long, int, string)>(),
             Array.Empty<DemoMonsterNest>(), Array.Empty<DemoMonsterNest>());
@@ -360,7 +391,8 @@ public static class DemoMonsters
         int lastStand = TempSwarmLastStand, // 第 12-2h 章：世上只剩幾個有人的聚落時攻不破
         Func<int, DemoDefense>? defense = null, // 第 08-34 章：城牆、塔樓（沒給＝沒有）
         Func<int, int>? healPercent = null, // 第 08-37 章：診療所、醫院讓怪物害死的人少幾 %
-        Func<int, bool>? sails = null) // 第 08-42 章：出得了海的聚落（有港口，或靠海又會造船）；沒給＝沒有人出得了海
+        Func<int, bool>? sails = null, // 第 08-42 章：出得了海的聚落（有港口，或靠海又會造船）；沒給＝沒有人出得了海
+        DemoDemonRealmContext? demon = null) // 第 08-96 章：魔王國（沒有＝null）
     {
         // 第 12-2c 節：沒給人力時，成年人都算非戰鬥人員（測試與舊呼叫）。
         force ??= id => new DemoCombatForce(0, 0, residents(id));
@@ -386,6 +418,7 @@ public static class DemoMonsters
         var overrun = 0; // 第 12-2h 章：本週已被攻破的聚落數
         var departures = new List<(int, DemoSettlementEventKind, long, int, string)>(); // 第 08-50 章
         var returns = new List<(int, long, string)>();
+        var occupied = new List<(int, long, string)>(); // 第 08-96 章
         var marching = nests.Where(n => n.Expedition is not null).Select(n => n.Expedition!.SettlementId).ToHashSet();
         for (var slot = 0; slot < nests.Count; slot++)
         {
@@ -407,7 +440,11 @@ public static class DemoMonsters
                 return area.Count == 0 ? int.MaxValue : area.Min(c => DemoHexWorld.Distance(c, home));
             }
             var left = monsters;
-            var level = DemoCombat.MonsterLevel(nest.Dungeon) + DemoAges.MonsterLevels(age); // 第 08-95 章：魔物時代怪物更強
+            // 第 08-96 章：聽命於魔王的地下城（王座的怪物再強一級）。
+            var member = demon?.Members.Contains(nest.CellId) == true;
+            var throne = member && demon!.ThroneCellId == nest.CellId;
+            var level = DemoCombat.MonsterLevel(nest.Dungeon) + DemoAges.MonsterLevels(age) // 第 08-95 章：魔物時代怪物更強
+                + (throne ? DemoDemonRealms.TempThroneLevels : 0);
             // 第 08-42 章：海上的怪物只打得到沿岸的聚落，也只有出得了海的聚落討伐得到（海戰）。
             var sea = nest.AtSea;
             // 第 08-67 章：陸上的怪物只打得到陸路走得到的聚落（不會穿過海）。
@@ -431,16 +468,19 @@ public static class DemoMonsters
             else if (exp is null || week < exp.ArriveWeek) // 遠征軍打到城下時怪物死守，不出巢
             {
                 // 第 12-2h 章：獸潮——滿員的地下城全軍出擊；第 08-50 章起先出巢、走到了才打。
-                if (monsters >= Cap(nest.Dungeon) && nest.Dungeon.Layers >= TempSwarmMinLayers // 第 12-2j 章：淺洞窟不爆獸潮
+                if (monsters >= (member ? Math.Max(1, Cap(nest.Dungeon) * DemoDemonRealms.TempMusterPercent / 100) : Cap(nest.Dungeon)) // 第 08-96 章：魔王軍不必滿員
+                    && (nest.Dungeon.Layers >= TempSwarmMinLayers || member) // 第 12-2j 章：淺洞窟不爆獸潮（魔王軍例外）
                     && (int)(Draw(rng, week, slot, 4) % 100UL) < SwarmPercent(age))
                 {
-                    var victim = living.Where(s => !taken.Contains(s.Id) && !strikes.ContainsKey(s.Id) && Distance(s) <= TempSwarmReach && Reachable(s))
+                    var reach = member ? DemoDemonRealms.TempSwarmReach : TempSwarmReach; // 第 08-96 章：魔王軍打得更遠
+                    var victim = living.Where(s => !taken.Contains(s.Id) && !strikes.ContainsKey(s.Id) && Distance(s) <= reach && Reachable(s))
                         .OrderBy(Distance).ThenBy(s => s.Id).FirstOrDefault();
                     if (victim is not null)
                     {
                         var weeks = MarchWeeks(map, nest.Dungeon.Cell, new DemoCellRef(victim.Column, victim.Row), TempSwarmCellsPerWeek);
-                        departures.Add((victim.Id, DemoSettlementEventKind.SwarmSetOut, nest.CellId, weeks,
-                            $"{nest.Dungeon.Name}的{(sea ? "海怪潮" : "獸潮")}（{monsters} 隻 {level} 級{beast}）出巢，朝{victim.Name}湧來，約 {weeks} 週後到"));
+                        departures.Add((victim.Id, DemoSettlementEventKind.SwarmSetOut, nest.CellId, weeks, member
+                            ? $"{demon!.Name}的魔王軍從{nest.Dungeon.Name}出擊（{monsters} 隻 {level} 級{beast}），朝{victim.Name}進軍，約 {weeks} 週後到"
+                            : $"{nest.Dungeon.Name}的{(sea ? "海怪潮" : "獸潮")}（{monsters} 隻 {level} 級{beast}）出巢，朝{victim.Name}湧來，約 {weeks} 週後到"));
                         continue;
                     }
                 }
@@ -453,7 +493,8 @@ public static class DemoMonsters
                 var slain = Math.Min(hit, Room(guard));
                 var tier = tierOf?.Invoke(prey.Id) ?? DemoSettlementTier.Camp;
                 var people = residents(prey.Id);
-                var broken = slain * 2 < monsters && monsters > people && tier <= SwarmBreaks(nest.Dungeon) // 怪物比全村的人還多才攻得破
+                var breaks = member && SwarmBreaks(nest.Dungeon) < DemoSettlementTier.Town ? DemoSettlementTier.Town : SwarmBreaks(nest.Dungeon); // 第 08-96 章：魔王軍攻得破城鎮
+                var broken = slain * 2 < monsters && monsters * (member ? DemoDemonRealms.TempArmyWeight : 1L) > people && tier <= breaks // 怪物比全村的人還多才攻得破（第 08-96 章：魔王軍一隻抵兩人）
                     && !walls.HoldsSwarm // 第 08-34 章：城牆耐久三成以上、城門完好時攻不破
                     && living.Count - overrun > lastStand; // 世上只剩幾個有人的聚落時人類死守
                 if (broken)
@@ -461,7 +502,9 @@ public static class DemoMonsters
                 var deaths = broken ? people : Healed(Math.Min(Math.Max(1L, fallen), Math.Max(1L, people * TempSwarmDeathPercent / 100)), prey.Id);
                 var spent = Math.Min(monsters - slain, monsters / TempSwarmSpentDivisor);
                 left -= slain + spent;
-                var swarm = sea ? "海怪潮" : "獸潮";
+                var swarm = member ? "魔王軍" : sea ? "海怪潮" : "獸潮";
+                if (broken && member) // 第 08-96 章：被魔王軍攻破的聚落成為魔物佔領地
+                    occupied.Add((prey.Id, demon!.ThroneCellId, $"{prey.Name}被{demon.Name}攻佔，成為魔物佔領地"));
                 strikes[prey.Id] = new DemoDisasterStrike(prey.Id, DemoSettlementEventKind.MonsterSwarm, deaths, broken
                     ? $"{nest.Dungeon.Name}的{swarm}（{monsters} 隻 {level} 級{beast}）攻破了{prey.Name}，全村覆滅"
                     : $"{nest.Dungeon.Name}的{swarm}（{monsters} 隻 {level} 級{beast}）來襲，{Defenders(guard)}{(walls.Wall is null ? "" : "據城牆")}死守，擊殺 {slain} 隻")
@@ -538,7 +581,7 @@ public static class DemoMonsters
                     && (sea ? sails?.Invoke(s.Id) == true // 第 08-67 章：陸路到不了的地下城，出得了海的聚落才坐船去
                         : LandReach(map, nest.Dungeon.Cell, new DemoCellRef(s.Column, s.Row)) || sails?.Invoke(s.Id) == true)
                     && residents(s.Id) >= TempHuntMinResidents
-                    && Distance(s) <= (expedition(s.Id).Fighters > 0 ? TempSoldierHuntReach : TempHuntReach)
+                    && Distance(s) <= (expedition(s.Id).Fighters > 0 ? TempSoldierHuntReach + (throne ? DemoDemonRealms.TempHuntReachBonus : 0) : TempHuntReach) // 第 08-96 章：各地的軍隊來討伐魔王
                     && (DemoCombat.CanClear(expedition(s.Id), level) || left > SuppressFloor(nest.Dungeon))) // 第 08-50 章：殺不光又已壓到下限就不白跑
                 .OrderByDescending(s => expedition(s.Id).Soldiers * expedition(s.Id).SoldierLevel)
                 .ThenByDescending(s => residents(s.Id)).ThenBy(s => s.Id).FirstOrDefault();
@@ -570,7 +613,7 @@ public static class DemoMonsters
             if (left <= 0)
                 cleared.Add(nest); // 第 12-2c 節：只有等級不低於怪物的戰鬥人員殺得光
         }
-        return new Plan(strikes, kills, cleared, awakened) { Departures = departures, Returns = returns };
+        return new Plan(strikes, kills, cleared, awakened) { Departures = departures, Returns = returns, Occupied = occupied };
     }
 
     private static string Defenders(DemoCombatForce f) => f.Fighters > 0 ? $"{Party(f)}帶著村民" : "村民";
@@ -616,6 +659,8 @@ public static class DemoMonsters
             Add(nest.Dungeon.NearSettlementId, DemoSettlementEventKind.DungeonCleared, nest.CellId, $"{nest.Dungeon.Name}的怪物被殺光，地下城沉寂下來");
         foreach (var nest in plan.Awakened)
             Add(nest.Dungeon.NearSettlementId, DemoSettlementEventKind.DungeonAwakened, nest.CellId, $"沉寂的{nest.Dungeon.Name}又爬出了怪物");
+        foreach (var (settlementId, throne, text) in plan.Occupied) // 第 08-96 章
+            Add(settlementId, DemoSettlementEventKind.DemonOccupied, throne, text);
         return events;
     }
 }

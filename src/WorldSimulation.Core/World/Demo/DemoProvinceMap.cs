@@ -74,7 +74,8 @@ public sealed class DemoProvinceMap
         IEnumerable<DemoSettlement> settlements,
         DemoTerritoryMap territory,
         Func<int, DemoSettlementTier> tierOf,
-        IEnumerable<DemoMonsterNest>? nests = null)
+        IEnumerable<DemoMonsterNest>? nests = null,
+        IReadOnlySet<DemoCellRef>? blocked = null) // 第 08-96 章：魔王國的國土（省份不長進去，是荒野）
     {
         ArgumentNullException.ThrowIfNull(map);
         ArgumentNullException.ThrowIfNull(settlements);
@@ -152,7 +153,8 @@ public sealed class DemoProvinceMap
                     if (dr == 0 && dc == 0 || !map.Contains(column + dc, row + dr))
                         continue;
                     var next = (row + dr) * columns + column + dc;
-                    if (settled[next] || !Land(next) || nest[next] != 0 || fixedOwner[next] != 0 && fixedOwner[next] != key.Owner)
+                    if (settled[next] || !Land(next) || nest[next] != 0 || fixedOwner[next] != 0 && fixedOwner[next] != key.Owner
+                        || fixedOwner[next] == 0 && blocked is not null && blocked.Contains(new DemoCellRef(column + dc, row + dr)))
                         continue;
                     var cell = map.GetCell(column + dc, row + dr);
                     var step = (dr != 0 && dc != 0 ? TempDiagonal : TempStraight) + cell.Terrain switch
