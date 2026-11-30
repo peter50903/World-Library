@@ -77,6 +77,13 @@ public static class DemoAges
     public const int TempConquestFirstYear = 80, TempConquestDungeonPercent = 50, TempConquestDisasterPercent = 50, TempConquestSourcePercent = 25,
         TempConquestSoldierPercent = 50, TempConquestWarPercent = 200, TempConquestOreRange = 1;
 
+    /// <summary>
+    /// 【TEMP】第 08-101 章（使用者 2026-11-30 同意：舊時代各加特色）：烈日時代農田 −幾 %、持有聖地的信仰狂熱 +幾；
+    /// 霜雪時代遠征與獸潮行軍週數 ×幾 %、南北幾 % 的列海面結冰；混沌時代派系不滿累積到行動的週數 ×幾 %；奇蹟時代一個聚落最多幾位英雄。
+    /// </summary>
+    public const int TempSunFarmlandPercent = -20, TempSunHolyFervor = 15, TempFrostMarchPercent = 150, TempFrostIcePercent = 15,
+        TempChaosDiscontentPercent = 50, TempMiracleHeroes = 2;
+
     /// <summary>【TEMP】霜雪時代每個食物來源的產量 −25%；奇蹟時代研究 ×150%、士兵等級 +1。</summary>
     public const int TempFrostSourcePercent = -25, TempMiracleResearchPercent = 150, TempMiracleSoldierLevels = 1;
 
@@ -190,10 +197,10 @@ public static class DemoAges
     /// <summary>這個時代改變了什麼（玩家看得懂的一句）。</summary>
     public static string Description(DemoAge age) => age switch
     {
-        DemoAge.Sun => "烈日當空，熱浪與野火頻仍",
+        DemoAge.Sun => "烈日當空，熱浪與野火頻仍，田地減產，朝聖者湧向聖地",
         DemoAge.Dark => "長夜降臨，地下城接連出現，怪物繁衍加快",
-        DemoAge.Chaos => "人心浮動，下級不再安分",
-        DemoAge.Frost => "寒冬漫長，收成減少",
+        DemoAge.Chaos => "人心浮動，下級不再安分，叛亂與內戰頻起",
+        DemoAge.Frost => "寒冬漫長，收成減少，行軍遲緩，南北的海面結冰",
         DemoAge.Miracle => "靈光遍地，學問與英雄輩出",
         DemoAge.Monster => "魔物橫行，地下城四處湧現，怪物更強、獸潮不斷，最大的地下城會建立魔王國",
         DemoAge.Conquest => "群雄逐鹿，國力大增、戰火四起，時代結束前必有一國一統天下",
@@ -275,6 +282,44 @@ public static class DemoAges
         DemoAge.Conquest => TempConquestSourcePercent, // 第 08-98 章
         _ => 0
     };
+
+    /// <summary>第 08-101 章：某一種食物來源的產量加減（烈日時代農田另外減產）。</summary>
+    public static long SourcePercent(DemoAge age, DemoCatchmentSourceKind kind)
+        => SourcePercent(age) + (age == DemoAge.Sun && kind == DemoCatchmentSourceKind.Farmland ? TempSunFarmlandPercent : 0);
+
+    /// <summary>第 08-101 章：持有聖地的信仰狂熱度加多少（烈日時代朝聖的人多）。</summary>
+    public static int HolyFervor(DemoAge? age) => age == DemoAge.Sun ? TempSunHolyFervor : 0;
+
+    /// <summary>第 08-101 章：遠征、獸潮行軍要幾週（霜雪時代慢一半，無條件進位）。</summary>
+    public static int MarchWeeks(DemoAge? age, int weeks) => age == DemoAge.Frost ? Math.Max(weeks, (weeks * TempFrostMarchPercent + 99) / 100) : weeks;
+
+    /// <summary>第 08-101 章：霜雪時代南北各幾列海面結冰（其他時代 0）。</summary>
+    public static int IceRows(DemoAge? age, int rows) => age == DemoAge.Frost ? Math.Max(1, rows * TempFrostIcePercent / 100) : 0;
+
+    /// <summary>第 08-101 章：結冰的海（南北兩端 <see cref="IceRows"/> 列裡的海格）。</summary>
+    public static IReadOnlySet<DemoCellRef> Ice(DemoAge? age, DemoHexWorld map)
+    {
+        ArgumentNullException.ThrowIfNull(map);
+        var rows = IceRows(age, map.Rows);
+        var ice = new HashSet<DemoCellRef>();
+        if (rows <= 0)
+            return ice;
+        for (var r = 0; r < map.Rows; r++)
+        {
+            if (r >= rows && r < map.Rows - rows)
+                continue;
+            for (var c = 0; c < map.Columns; c++)
+                if (map.GetCell(c, r) is { Terrain: DemoTerrain.Water, Sea: true })
+                    ice.Add(new DemoCellRef(c, r));
+        }
+        return ice;
+    }
+
+    /// <summary>第 08-101 章：派系的不滿累積幾週就行動（混沌時代減半）。</summary>
+    public static int DiscontentWeeks(DemoAge? age, int weeks) => age == DemoAge.Chaos ? Math.Max(1, weeks * TempChaosDiscontentPercent / 100) : weeks;
+
+    /// <summary>第 08-101 章：一個聚落同時最多幾位在世的英雄（奇蹟時代兩位）。</summary>
+    public static int MaxHeroes(DemoAge? age) => age == DemoAge.Miracle ? TempMiracleHeroes : 1;
 
     /// <summary>研究速度（%）。</summary>
     public static int ResearchPercent(DemoAge age) => age == DemoAge.Miracle ? TempMiracleResearchPercent : 100;

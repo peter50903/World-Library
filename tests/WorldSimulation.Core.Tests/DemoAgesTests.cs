@@ -213,4 +213,33 @@ public sealed class DemoAgesTests
             Assert.Equal(0, DemoAges.OreRange(a));
         });
     }
+
+    /// <summary>第 08-101 章：舊時代的新特色只在各自的時代。</summary>
+    [Fact]
+    public void OldAgesHaveTheirNewFlavour()
+    {
+        Assert.Equal(DemoAges.TempSunFarmlandPercent, DemoAges.SourcePercent(DemoAge.Sun, DemoCatchmentSourceKind.Farmland));
+        Assert.Equal(0, DemoAges.SourcePercent(DemoAge.Sun, DemoCatchmentSourceKind.Forest));
+        Assert.Equal(DemoAges.TempFrostSourcePercent, DemoAges.SourcePercent(DemoAge.Frost, DemoCatchmentSourceKind.Farmland));
+        Assert.Equal(DemoAges.TempSunHolyFervor, DemoAges.HolyFervor(DemoAge.Sun));
+        Assert.Equal(6, DemoAges.MarchWeeks(DemoAge.Frost, 4));
+        Assert.Equal(4, DemoAges.MarchWeeks(DemoAge.Hope, 4));
+        Assert.Equal(13, DemoAges.DiscontentWeeks(DemoAge.Chaos, 26));
+        Assert.Equal(2, DemoAges.MaxHeroes(DemoAge.Miracle));
+        Assert.All(Enum.GetValues<DemoAge>().Where(a => a != DemoAge.Sun), a => Assert.Equal(0, DemoAges.HolyFervor(a)));
+        Assert.All(Enum.GetValues<DemoAge>().Where(a => a != DemoAge.Frost), a => Assert.Equal(0, DemoAges.IceRows(a, 32)));
+        Assert.All(Enum.GetValues<DemoAge>().Where(a => a != DemoAge.Chaos), a => Assert.Equal(26, DemoAges.DiscontentWeeks(a, 26)));
+        Assert.All(Enum.GetValues<DemoAge>().Where(a => a != DemoAge.Miracle), a => Assert.Equal(1, DemoAges.MaxHeroes(a)));
+        // 結冰的海：只在南北兩端、只有海。
+        var map = new DemoObserverWorld(WorldRecipe.ForSeeds(1UL, null, DemoMapSize.Wide), DemoWeeklyTempConfig.LivingForagingSample).Map;
+        var rows = DemoAges.IceRows(DemoAge.Frost, map.Rows);
+        var ice = DemoAges.Ice(DemoAge.Frost, map);
+        Assert.True(rows >= 1);
+        Assert.All(ice, c => Assert.True((c.Row < rows || c.Row >= map.Rows - rows) && map.GetCell(c.Column, c.Row).Terrain == DemoTerrain.Water));
+        for (var r = 0; r < map.Rows; r++)
+            for (var c = 0; c < map.Columns; c++)
+                if ((r < rows || r >= map.Rows - rows) && map.GetCell(c, r) is { Terrain: DemoTerrain.Water, Sea: true })
+                    Assert.Contains(new DemoCellRef(c, r), ice);
+        Assert.Empty(DemoAges.Ice(DemoAge.Hope, map));
+    }
 }

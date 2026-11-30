@@ -104,6 +104,7 @@ public partial class DemoHexMap
         m.SetShaderParameter("age_tint", tint);
         m.SetShaderParameter("age_vignette", vignette);
         m.SetShaderParameter("age_shimmer", shimmer);
+        m.SetShaderParameter("ice_rows", (float)DemoAges.IceRows(WorldAge, World.Rows)); // 第 08-101 章：霜雪時代南北的海結冰
 
         DrawSeaLanes(origin, cellPx); // 第 08-42 章：航線
         DrawPorts(origin, cellPx); // 第 08-67 章：港口與船

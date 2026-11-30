@@ -478,7 +478,7 @@ public static class DemoMonsters
                         .OrderBy(Distance).ThenBy(s => s.Id).FirstOrDefault();
                     if (victim is not null)
                     {
-                        var weeks = MarchWeeks(map, nest.Dungeon.Cell, new DemoCellRef(victim.Column, victim.Row), TempSwarmCellsPerWeek);
+                        var weeks = DemoAges.MarchWeeks(age, MarchWeeks(map, nest.Dungeon.Cell, new DemoCellRef(victim.Column, victim.Row), TempSwarmCellsPerWeek)); // 第 08-101 章：霜雪時代行軍慢
                         departures.Add((victim.Id, DemoSettlementEventKind.SwarmSetOut, nest.CellId, weeks, member
                             ? $"{demon!.Name}的魔王軍從{nest.Dungeon.Name}出擊（{monsters} 隻 {level} 級{beast}），朝{victim.Name}進軍，約 {weeks} 週後到"
                             : $"{nest.Dungeon.Name}的{(sea ? "海怪潮" : "獸潮")}（{monsters} 隻 {level} 級{beast}）出巢，朝{victim.Name}湧來，約 {weeks} 週後到"));
@@ -591,7 +591,7 @@ public static class DemoMonsters
             {
                 // 第 08-50 章：有士兵的討伐是遠征——先走到地下城，之後每週攻一層。
                 var party = expedition(hunter.Id);
-                var weeks = MarchWeeks(map, new DemoCellRef(hunter.Column, hunter.Row), nest.Dungeon.Cell, TempExpeditionCellsPerWeek);
+                var weeks = DemoAges.MarchWeeks(age, MarchWeeks(map, new DemoCellRef(hunter.Column, hunter.Row), nest.Dungeon.Cell, TempExpeditionCellsPerWeek)); // 第 08-101 章
                 marching.Add(hunter.Id);
                 departures.Add((hunter.Id, DemoSettlementEventKind.ExpeditionSetOut, nest.CellId, weeks,
                     $"派{Party(party)}遠征{nest.Dungeon.Name}（{nest.Dungeon.Layers} 層、{left} 隻 {level} 級怪物），約 {weeks} 週後抵達"));
