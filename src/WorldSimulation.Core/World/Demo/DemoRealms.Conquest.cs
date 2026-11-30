@@ -373,6 +373,10 @@ public static partial class DemoRealms
         var age = ctx.AgeOfWeek?.Invoke(week) ?? DemoAge.Hope;
         var conquestAge = age == DemoAge.Conquest;
         var truceWeek = conquestAge ? week + TempConquestTruceWeeks / 2 : week;
+        // 第 08-100 章：征服範圍、聖戰範圍依地圖大小放大（大地圖上的王國打得到更遠的鄰國）。
+        var scale = DemoTerritory.MapScalePercent(ctx.Map);
+        var conquestReach = TempConquestReach * scale / 100;
+        var holyReach = TempHolyWarReach * scale / 100;
         foreach (var king in living.Where(id => !lieges.ContainsKey(id) && week % TempConquestCheckWeeks == id % TempConquestCheckWeeks))
         {
             if (fighting.Contains(king) || busy.Contains(king) || ctx.Tier(king) < TempKingdomTier || Struggling(king))
@@ -390,7 +394,7 @@ public static partial class DemoRealms
                     && fold.StruggleOf(t) is null && !Struggling(tops[t])
                     && (DemoTraits.Has(temper, DemoTrait.Deceitful) || !fold.WarTruce(king, tops[t], truceWeek))) // 第 08-10h 章：狡詐的不理會停戰
                 .Select(t => (Target: t, Defender: tops[t], Distance: members.Min(m => Distance(m, t))))
-                .Where(x => x.Distance <= TempConquestReach)
+                .Where(x => x.Distance <= conquestReach)
                 .GroupBy(x => x.Defender)
                 .Select(g => g.OrderBy(x => x.Distance).ThenBy(x => x.Target).First())
                 .Select(x => (x.Target, x.Defender, x.Distance, Army: RealmArmy(x.Defender, lieges, living, id => ctx.KnownResidents(king, id)))) // 第 14-1 章★4：國王所知的對方兵力
@@ -401,7 +405,7 @@ public static partial class DemoRealms
             var regain = living.Where(t => fold.LostBy(t, week) == king && tops[t] != king && !fighting.Contains(tops[t]) && !busy.Contains(t) && !busy.Contains(tops[t])
                     && fold.StruggleOf(t) is null && !Struggling(tops[t]) && (DemoTraits.Has(temper, DemoTrait.Deceitful) || !fold.WarTruce(king, tops[t], truceWeek)))
                 .Select(t => (Target: t, Defender: tops[t], Distance: members.Min(m => Distance(m, t))))
-                .Where(x => x.Distance <= TempConquestReach)
+                .Where(x => x.Distance <= conquestReach)
                 .Select(x => (x.Target, x.Defender, x.Distance, Army: RealmArmy(x.Defender, lieges, living, id => ctx.KnownResidents(king, id))))
                 .Where(x => attack * 100 >= x.Army * TempReconquestStrengthPercent)
                 .OrderBy(x => x.Distance).ThenBy(x => x.Target)
@@ -415,7 +419,7 @@ public static partial class DemoRealms
                     && !fighting.Contains(tops[shrine]) && !busy.Contains(shrine) && !busy.Contains(tops[shrine])
                     && fold.StruggleOf(shrine) is null && !Struggling(tops[shrine])
                     && (DemoTraits.Has(temper, DemoTrait.Deceitful) || !fold.WarTruce(king, tops[shrine], truceWeek))
-                    && members.Min(m => Distance(m, shrine)) <= TempHolyWarReach
+                    && members.Min(m => Distance(m, shrine)) <= holyReach
                     && RealmArmy(tops[shrine], lieges, living, id => ctx.KnownResidents(king, id)) is var shrineArmy && attack * 100 >= shrineArmy * need
                 ? ((int, int, long)?)(shrine, tops[shrine], shrineArmy) : null;
             var crusade = sacred is not null;

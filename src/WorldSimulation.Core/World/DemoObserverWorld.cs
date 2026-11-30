@@ -1161,7 +1161,7 @@ public sealed partial class DemoObserverWorld
                 var realmEvents = _knowledge.Era == DemoEra.Hope ? (IReadOnlyList<DemoSettlementEvent>)Array.Empty<DemoSettlementEvent>()
                     : DemoRealms.Advance(report.Week, report.WorldTime, Realms(),
                         RealmContext(lifecycle.Outcome.Sites, id => lifecycle.Population.ResidentsOf(id), culture, lifecycle.Population.Representatives),
-                        DemoTerritory.NaturalLieges(lifecycle.Outcome.Sites, id => ChronicleOf(id).Tier), _rng, laws.Rebellions,
+                        DemoTerritory.NaturalLieges(lifecycle.Outcome.Sites, id => ChronicleOf(id).Tier, DemoTerritory.MapScalePercent(Map)), _rng, laws.Rebellions, // 第 08-100 章：大地圖影響範圍放大
                         checked(landNextId + cleared.Count + split.Count + faithEvents.Count + environmentEvents.Count + monsterEvents.Count),
                         conquestEra: knowledge.Era == DemoEra.Conquest, wars: laws.Wars, cityWars: true); // 第 08-19e 章：征服時代的王國戰爭
                 // 第 08-98 章：征服時代的天下歸心、一統稱帝；帝國分崩離析（接在勢力事件之後，同一串編號）。

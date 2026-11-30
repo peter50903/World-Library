@@ -172,4 +172,19 @@ public sealed class DemoTerritoryTests
         foreach (var s in world.Sites.Settlements.Where(x => !x.IsRuin))
             Assert.Equal(s.Id, map2.Cells[new DemoCellRef(s.Column, s.Row)].SettlementId);
     }
+
+    /// <summary>第 08-100 章：大地圖的影響範圍與征服範圍依地圖大小放大（小地圖以下不變）。</summary>
+    [Fact]
+    public void BiggerMapsScaleTheReachOfTownsAndAbove()
+    {
+        int Scale(DemoMapSize size) => DemoTerritory.MapScalePercent(DemoMapSizes.Dimensions(size).Columns, DemoMapSizes.Dimensions(size).Rows);
+        Assert.Equal(100, Scale(DemoMapSize.Small));
+        Assert.Equal(100, Scale(DemoMapSize.Wide));
+        Assert.Equal(150, Scale(DemoMapSize.Large));
+        Assert.Equal(210, Scale(DemoMapSize.Vast));
+        Assert.Equal(271, Scale(DemoMapSize.Huge));
+        Assert.Equal(DemoTerritory.TempRadius(DemoSettlementTier.Village), DemoTerritory.ScaledRadius(DemoSettlementTier.Village, 210));
+        Assert.Equal(DemoTerritory.TempRadius(DemoSettlementTier.Capital) * 210 / 100, DemoTerritory.ScaledRadius(DemoSettlementTier.Capital, 210));
+        Assert.Equal(DemoTerritory.TempRadius(DemoSettlementTier.City), DemoTerritory.ScaledRadius(DemoSettlementTier.City, 100));
+    }
 }

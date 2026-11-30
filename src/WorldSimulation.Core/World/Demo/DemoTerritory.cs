@@ -49,6 +49,24 @@ public static class DemoTerritory
         _ => 1
     };
 
+    /// <summary>【TEMP】第 08-100 章：地圖大小的倍率以玩家的「小」地圖（48×32）為準。</summary>
+    public const int TempBaseCells = 48 * 32, TempMaxScalePercent = 300;
+
+    /// <summary>
+    /// 第 08-100 章（使用者 2026-11-30 同意：中、大地圖勢力太零碎，最大勢力只佔 3～15%）：距離依地圖大小放大的倍率（%）——
+    /// √（格數 ÷ 小地圖格數），小地圖以下不放大（中約 150、大約 210、巨大約 270）。城鎮以上的影響範圍與征服範圍照這個放大，
+    /// 勢力的數量跟小地圖差不多，大國長得起來（文明帝國依地圖大小調整距離；CK3 大地圖上的帝國靠層層臣屬）。
+    /// </summary>
+    public static int MapScalePercent(DemoHexWorld? map) => map is null ? 100 : MapScalePercent(map.Columns, map.Rows);
+
+    /// <summary>第 08-100 章：同上，依欄、列數。</summary>
+    public static int MapScalePercent(int columns, int rows)
+        => Math.Clamp((int)Math.Round(100.0 * Math.Sqrt((double)columns * rows / TempBaseCells)), 100, TempMaxScalePercent);
+
+    /// <summary>第 08-100 章：放大後的影響範圍（城鎮以上照地圖大小放大；營地、村莊不變）。</summary>
+    public static int ScaledRadius(DemoSettlementTier tier, int scalePercent)
+        => tier >= DemoSettlementTier.Town ? Math.Max(TempRadius(tier), TempRadius(tier) * scalePercent / 100) : TempRadius(tier);
+
     /// <summary>【TEMP】第 08-19a 章：建築佔幾格（營 1、村 3、鎮 5、城 10、都 16，同畫面的聚落佔地）；建築與工作地離聚落最遠幾格。</summary>
     public static int TempBuildingCells(DemoSettlementTier tier) => tier switch
     {
@@ -113,7 +131,7 @@ public static class DemoTerritory
     }
 
     /// <summary>自然上級：層級更高、範圍涵蓋本聚落的聚落裡，層級最接近、最近、編號小的（第 08-19 章）。</summary>
-    public static IReadOnlyDictionary<int, int> NaturalLieges(DemoWorldSites sites, Func<int, DemoSettlementTier> tierOf)
+    public static IReadOnlyDictionary<int, int> NaturalLieges(DemoWorldSites sites, Func<int, DemoSettlementTier> tierOf, int scalePercent = 100)
     {
         ArgumentNullException.ThrowIfNull(sites);
         ArgumentNullException.ThrowIfNull(tierOf);
@@ -123,7 +141,7 @@ public static class DemoTerritory
         var liege = new Dictionary<int, int>();
         foreach (var s in alive)
         {
-            var best = alive.Where(t => tiers[t.Id] > tiers[s.Id] && DemoHexWorld.Distance(At(t), At(s)) <= TempRadius(tiers[t.Id]))
+            var best = alive.Where(t => tiers[t.Id] > tiers[s.Id] && DemoHexWorld.Distance(At(t), At(s)) <= ScaledRadius(tiers[t.Id], scalePercent)) // 第 08-100 章
                 .OrderBy(t => tiers[t.Id]).ThenBy(t => DemoHexWorld.Distance(At(t), At(s))).ThenBy(t => t.Id)
                 .FirstOrDefault();
             if (best is not null)
