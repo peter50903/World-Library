@@ -71,7 +71,7 @@ public partial class DemoHexMap
     }
 
     /// <summary>信仰符號（白色剪影染信仰色）；沒有素材＝null。</summary>
-    private Texture2D? FaithSign(int faithId)
+    public Texture2D? FaithSign(int faithId)
         => FaithSymbolsById.TryGetValue(faithId, out var symbol) ? Heraldry.FaithSymbol(symbol, FaithColor(faithId)) : null;
 
     /// <summary>深色圓底、信仰色外圈的信仰符號。</summary>

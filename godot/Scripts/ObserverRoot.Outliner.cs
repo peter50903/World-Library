@@ -49,6 +49,9 @@ public partial class ObserverRoot
             ClipText = true
         };
         column.AddChild(_overviewText);
+        // 第 08-84 章：整段總覽文字收起來（滑鼠移到數值卡片上看），畫面上放圖示數值卡片。
+        _overviewText.Visible = false;
+        BuildOverviewTiles(column, column.GetChildCount());
         column.AddChild(new HSeparator());
         BuildTrackedSection(column); // 第 08-18i 章：追蹤清單
         // 不放會自動換行的說明文字：換行標籤在面板寬度定案前會撐高最小高度，讓面板超出視窗。
@@ -58,17 +61,24 @@ public partial class ObserverRoot
             MouseFilter = MouseFilterEnum.Pass,
             ClipText = true
         };
-        _outlinerTitle.AddThemeFontSizeOverride("font_size", 20);
-        column.AddChild(_outlinerTitle);
+        _outlinerTitle.AddThemeFontSizeOverride("font_size", 18);
         var scroll = new ScrollContainer
         {
             SizeFlagsVertical = SizeFlags.ExpandFill,
             HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled
         };
         column.AddChild(scroll);
+        // 第 08-84 章：捲動區裡先是可收合的分區（勢力、地下城威脅、聖地），再是聚落清單。
+        var content = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        content.AddThemeConstantOverride("separation", 4);
+        scroll.AddChild(content);
+        _outlineSections = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _outlineSections.AddThemeConstantOverride("separation", 1);
+        content.AddChild(_outlineSections);
+        content.AddChild(_outlinerTitle);
         _outlinerRows = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _outlinerRows.AddThemeConstantOverride("separation", 4);
-        scroll.AddChild(_outlinerRows);
+        content.AddChild(_outlinerRows);
     }
 
     /// <summary>
@@ -94,6 +104,8 @@ public partial class ObserverRoot
         var overviewText = OverviewText();
         if (_overviewText.Text != overviewText)
             _overviewText.Text = overviewText;
+        RefreshOverviewTiles(overviewText); // 第 08-84 章
+        RefreshOutlineSections();
         Part("O_Overview"); // 第 08-52 章：清單拆開量
         var entries = OutlinerEntries();
         var signature = string.Join("|", entries.Select(e => $"{e.Id},{e.Population},{e.Food}"));
@@ -119,6 +131,8 @@ public partial class ObserverRoot
                 var text = ruinNow[i] ? entry.Name : string.Create(CultureInfo.InvariantCulture, $"{entry.Name}　人口 {entry.Population}");
                 if (row.Text != text)
                     row.Text = text;
+                if (line.GetChildCount() > 2 && line.GetChild(2) is MiniBar reused)
+                    reused.Value = PopulationShare(entries, entry.Population); // 第 08-84 章
                 if (ink)
                 {
                     // 第 08-52 章：顏色沒變就不再設（每設一次主題覆寫，整列都要重新排版）。
@@ -195,10 +209,15 @@ public partial class ObserverRoot
             };
             row.Pressed += PlayClick;
             line.AddChild(row);
+            // 第 08-84 章：人口長條（比最多人的聚落）。
+            line.AddChild(new MiniBar { Value = PopulationShare(entries, entry.Population), BarColor = new Color(0.45f, 0.33f, 0.18f), Visible = !ruin });
             _outlinerRows.AddChild(line);
             _outlinerButtons.Add((entry.Id, row, line));
         }
     }
+
+    private static float PopulationShare(IReadOnlyList<(int Id, string Name, long Population, FoodStatus Food)> entries, long population)
+        => population / (float)Math.Max(1L, entries.Count == 0 ? 1L : entries.Max(e => e.Population));
 
     private bool IsRuin(int settlementId) => _world.Sites.Settlements.Any(s => s.Id == settlementId && s.IsRuin);
 
