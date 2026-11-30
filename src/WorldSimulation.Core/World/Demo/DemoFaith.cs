@@ -271,7 +271,7 @@ public static class DemoFaiths
     /// 第 08-22g 章：某信仰的狂熱度與明細。<paramref name="living"/>＝有人住的聚落；<paramref name="mainOf"/>＝聚落的主要信仰。
     /// </summary>
     public static (int Value, IReadOnlyList<(string Text, int Value)> Factors) Fervor(IReadOnlyList<DemoFaith> faiths, int faithId,
-        IReadOnlyCollection<DemoSettlement> living, Func<int, int?> mainOf, Func<int, int?>? keeperOf = null)
+        IReadOnlyCollection<DemoSettlement> living, Func<int, int?> mainOf, Func<int, int?>? keeperOf = null, int holyBonus = 0)
     {
         ArgumentNullException.ThrowIfNull(faiths);
         ArgumentNullException.ThrowIfNull(living);
@@ -283,6 +283,8 @@ public static class DemoFaiths
         // 第 08-82 章；第 08-94 章：聖地在手＝持有信仰是自己（有給 keeperOf 時；沒給＝看當地主要信仰，測試用）。
         var holy = living.Any(s => s.Id == faith.HolySite) && (keeperOf is null ? mainOf(faith.HolySite) : keeperOf(faith.HolySite)) == faith.Id;
         factors.Add(holy ? ("聖地在手", TempFervorHolySite) : ("失去聖地", TempFervorHolySiteLost));
+        if (holy && holyBonus != 0)
+            factors.Add(("烈日時代朝聖者眾", holyBonus)); // 第 08-101 章
         var settlements = living.Count(s => mainOf(s.Id) == faith.Id);
         if (settlements > 0)
             factors.Add(($"{settlements} 個聚落以它為主要信仰", Math.Min(TempFervorBreadthMax, TempFervorPerSettlement * settlements)));
@@ -308,7 +310,8 @@ public static class DemoFaiths
         IReadOnlyList<DemoRepresentative> representatives, Func<int, IReadOnlyCollection<string>> cultureTraits, long nextEventId,
         Func<int, DemoSettlementTier>? tierOf = null,
         Func<int, int?>? liegeOf = null, // 第 08-22g 章：上級（改宗）
-        IReadOnlyList<DemoSettlementEvent>? realmEvents = null) // 第 08-94 章：上一週的宣戰、征服（聖地之戰）
+        IReadOnlyList<DemoSettlementEvent>? realmEvents = null, // 第 08-94 章：上一週的宣戰、征服（聖地之戰）
+        int holyBonus = 0) // 第 08-101 章：烈日時代持有聖地的狂熱加成
     {
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(report);
@@ -338,7 +341,7 @@ public static class DemoFaiths
         // 第 08-22g 章：本週開始時各信仰的狂熱度（分裂與改宗都用它）。
         var mainAtStart = living.ToDictionary(s => s.Id, s => Main(s.Id));
         var fervor = state.Faiths.Where(f => f.ExtinctWeek == 0)
-            .ToDictionary(f => f.Id, f => Fervor(state.Faiths, f.Id, living, id => mainAtStart.GetValueOrDefault(id), state.KeeperOf).Value);
+            .ToDictionary(f => f.Id, f => Fervor(state.Faiths, f.Id, living, id => mainAtStart.GetValueOrDefault(id), state.KeeperOf, holyBonus).Value);
 
         // 創立：本週習得祖靈祭祀、6 格內沒有信徒聚落的聚落由村長創立新信仰（一聚落一週最多一個）。
         var rites = DemoTechnology.Of(AncestorRites);

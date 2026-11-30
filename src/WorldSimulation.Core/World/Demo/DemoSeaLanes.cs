@@ -43,7 +43,8 @@ public static class DemoSeaLanes
     /// <summary>
     /// 港口之間的航線（依兩端編號排序）。<paramref name="nests"/>＝目前的怪物（只有海上、有怪物的地下城佔的海格會封鎖；依序先到先算）。
     /// </summary>
-    public static IReadOnlyList<DemoSeaLane> Build(DemoHexWorld map, IEnumerable<DemoSettlement> ports, IReadOnlyList<DemoMonsterNest> nests)
+    public static IReadOnlyList<DemoSeaLane> Build(DemoHexWorld map, IEnumerable<DemoSettlement> ports, IReadOnlyList<DemoMonsterNest> nests,
+        IReadOnlySet<DemoCellRef>? ice = null) // 第 08-101 章：霜雪時代結冰的海，船過不去
     {
         ArgumentNullException.ThrowIfNull(map);
         ArgumentNullException.ThrowIfNull(ports);
@@ -53,6 +54,7 @@ public static class DemoSeaLanes
             return Array.Empty<DemoSeaLane>();
         var columns = map.Columns;
         int Index(int c, int r) => r * columns + c;
+        bool Open(int c, int r) => IsSea(map, c, r) && ice?.Contains(new DemoCellRef(c, r)) != true;
         // 每一格海碰得到哪些港口（港口在陸地，周圍一格的海就是它的碼頭）。
         var touching = new Dictionary<int, List<int>>();
         foreach (var p in list)
@@ -77,7 +79,7 @@ public static class DemoSeaLanes
             var queue = new Queue<int>();
             for (var dr = -1; dr <= 1; dr++)
                 for (var dc = -1; dc <= 1; dc++)
-                    if ((dr != 0 || dc != 0) && IsSea(map, p.Column + dc, p.Row + dr) && dist.TryAdd(Index(p.Column + dc, p.Row + dr), 1))
+                    if ((dr != 0 || dc != 0) && Open(p.Column + dc, p.Row + dr) && dist.TryAdd(Index(p.Column + dc, p.Row + dr), 1))
                     {
                         parent[Index(p.Column + dc, p.Row + dr)] = -1;
                         queue.Enqueue(Index(p.Column + dc, p.Row + dr));
@@ -97,7 +99,7 @@ public static class DemoSeaLanes
                 for (var dr = -1; dr <= 1; dr++)
                     for (var dc = -1; dc <= 1; dc++)
                     {
-                        if ((dr == 0 && dc == 0) || !IsSea(map, hc + dc, hr + dr))
+                        if ((dr == 0 && dc == 0) || !Open(hc + dc, hr + dr))
                             continue;
                         var n = Index(hc + dc, hr + dr);
                         if (!dist.TryAdd(n, dist[here] + 1))

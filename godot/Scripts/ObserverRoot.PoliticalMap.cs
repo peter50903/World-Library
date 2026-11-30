@@ -317,6 +317,20 @@ public partial class ObserverRoot
         }
         else
             GD.Print($"WORLD_SIM_MAP_SHOT: Demon=none Waited={demonWait}w");
+        // 第 08-101 章：指定霜雪時代、推進一週，看南北結冰的海（航線繞開、船過不去）。
+        world.AgeSetting = DemoAge.Frost;
+        for (var d = 0; d < 7; d++)
+            world.AdvanceOneDay();
+        Refresh();
+        var ice = world.SeaIce();
+        GD.Print($"WORLD_SIM_MAP_SHOT: Ice={ice.Count} Rows={DemoAges.IceRows(DemoAge.Frost, world.Map.Rows)} Lanes={world.SeaLanes().Count} Age={world.Age}");
+        _hexMap.ShowWholeWorld();
+        await Shot("22_frost_far");
+        if (ice.OrderBy(c => c.Row).ThenBy(c => Math.Abs(c.Column - world.Map.Columns / 2)).FirstOrDefault() is { } floe && ice.Count > 0)
+        {
+            _hexMap.ZoomToCell(world.Map.GetCell(floe.Column, Math.Min(world.Map.Rows - 1, floe.Row + 3)), 30f);
+            await Shot("23_frost_mid");
+        }
         GD.Print("WORLD_SIM_MAP_SHOT_OK");
         GetTree().Quit();
     }

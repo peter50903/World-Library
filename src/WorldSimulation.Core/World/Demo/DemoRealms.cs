@@ -504,7 +504,7 @@ public static partial class DemoRealms
             if (members.Count == 0)
                 continue;
             var leader = members.OrderByDescending(ctx.Residents).ThenBy(m => m).First();
-            if (week - faction[leader].Week < TempDiscontentWeeks)
+            if (week - faction[leader].Week < DemoAges.DiscontentWeeks(ctx.AgeOfWeek?.Invoke(week), TempDiscontentWeeks)) // 第 08-101 章：混沌時代不滿累積得快
                 continue;
             var rebels = members.Sum(m => Army(ctx.Residents(m)));
             var loyal = Math.Max(1L, LoyalArmy(liege, fold, id => ctx.KnownResidents(leader, id))); // 第 14-1 章★4：首領所知的上級兵力
@@ -560,7 +560,7 @@ public static partial class DemoRealms
         var lines = new List<string> { $"對上級的忠誠：{factors.Sum(f => f.Value)}" };
         lines.AddRange(factors.Select(f => $"　{f.Text} {(f.Value >= 0 ? "+" : "")}{f.Value}"));
         if (fold.Faction.TryGetValue(vassal, out var member))
-            lines.Add($"已加入派系 {week - member.Week} 週（首領加入滿 {TempDiscontentWeeks} 週就行動）");
+            lines.Add($"已加入派系 {week - member.Week} 週（首領加入滿 {DemoAges.DiscontentWeeks(ctx.AgeOfWeek?.Invoke(week), TempDiscontentWeeks)} 週就行動）");
         if (fold.Calm(vassal, week))
             lines.Add("剛被鎮壓，暫時不會再叛離");
         return lines;

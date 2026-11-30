@@ -36,6 +36,8 @@ uniform int sel_nest = 0;
 uniform vec4 age_tint = vec4(1.0, 1.0, 1.0, 0.0);
 uniform float age_vignette = 0.0;
 uniform float age_shimmer = 0.0;
+// 第 08-101 章：霜雪時代南北兩端結冰的海有幾列（0＝沒有）。
+uniform float ice_rows = 0.0;
 // 第 08-59 章：地面材質（從定樣的近景樣張切的無縫貼圖）；tex_ready＝1 才用，缺貼圖時照舊用純色。
 uniform sampler2D tex_grass : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D tex_forest : source_color, filter_linear_mipmap, repeat_enable;
@@ -542,6 +544,12 @@ void fragment() {
 	psea = mix(psea, vec3(0.40, 0.50, 0.55), ring(sd, fw, 0.9, 1.0) * 0.45 + ring(sd, fw, 2.1, 1.0) * 0.2);
 	sea = mix(sea, psea, paper);
 	col = mix(col, sea, is_water);
+	// 第 08-101 章：霜雪時代南北兩端的海結冰（浮冰的明暗與裂縫；船過不去）。
+	if (ice_rows > 0.0) {
+		float icy = clamp((1.0 - smoothstep(ice_rows - 0.6, ice_rows + 0.6, cell.y)) + smoothstep(grid.y - ice_rows - 0.6, grid.y - ice_rows + 0.6, cell.y), 0.0, 1.0);
+		float floe = 0.88 + 0.10 * vnoise(cell * 3.0) - 0.10 * (1.0 - smoothstep(0.02, 0.06, abs(vnoise(cell * 2.2 + vec2(4.0, 1.0)) - 0.5)));
+		col = mix(col, vec3(0.86, 0.92, 0.97) * floe, icy * is_water * 0.85);
+	}
 	// 海岸線：地形圖是深色細線，紙地圖是墨線（拉近時粗一點）。
 	float cw = clamp(cell_px * 0.06, 0.7, 1.8);
 	float coast_line = 1.0 - smoothstep(cw, cw + 1.0, sdpx);

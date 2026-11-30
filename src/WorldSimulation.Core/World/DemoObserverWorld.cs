@@ -728,7 +728,8 @@ public sealed partial class DemoObserverWorld
     public (int Value, IReadOnlyList<(string Text, int Value)> Factors) FaithFervor(int faithId)
     {
         var living = _sites.Settlements.Where(s => !s.IsRuin && _population.GetValueOrDefault(s.Id) > 0).ToList();
-        return DemoFaiths.Fervor(_culture.Faith.Faiths, faithId, living, _culture.Faith.MainFaithOf, _culture.Faith.KeeperOf); // 第 08-94 章
+        return DemoFaiths.Fervor(_culture.Faith.Faiths, faithId, living, _culture.Faith.MainFaithOf, _culture.Faith.KeeperOf, // 第 08-94 章
+            DemoAges.HolyFervor(AgeAtWeek(checked(CommittedWeeks + 1)))); // 第 08-101 章：烈日時代朝聖
     }
 
     /// <summary>
@@ -955,7 +956,42 @@ public sealed partial class DemoObserverWorld
         return lanes;
     }
 
-    private IReadOnlyList<DemoSeaLane> SeaLanesFor(IReadOnlyList<DemoMonsterNest> nests) => DemoSeaLanes.Build(Map, Ports(), nests);
+    /// <summary>
+    /// 第 08-10i 章：上一週立下事蹟的聚落（這一週各出一位英雄）。第 08-101 章：奇蹟時代，每個事蹟另外激勵
+    /// <see cref="DemoAges.HeroReach"/> 格內最近、沒有英雄的一個聚落也出一位（同一勢力的優先）；一個聚落同時只能有一位英雄。
+    /// </summary>
+    private IReadOnlySet<int> HeroDeeds(int week)
+    {
+        var deeds = DemoHeroes.Deeds(LatestWeek?.Events);
+        var reach = DemoAges.HeroReach(AgeAtWeek(week));
+        if (reach <= 0 || deeds.Count == 0 || _demography is null)
+            return deeds;
+        var lieges = Realms().Liege;
+        var heroes = _demography.Representatives.Where(r => r.Role == DemoRepresentativeRole.Hero).Select(r => r.SettlementId).ToHashSet();
+        var living = _sites.Settlements.Where(s => !s.IsRuin && _population.GetValueOrDefault(s.Id) > 0).ToList();
+        var all = new HashSet<int>(deeds);
+        foreach (var d in deeds.OrderBy(x => x))
+        {
+            if (living.FirstOrDefault(s => s.Id == d) is not { } at)
+                continue;
+            var top = DemoRealms.Top(d, lieges);
+            var here = new DemoCellRef(at.Column, at.Row);
+            var mate = living.Where(s => !all.Contains(s.Id) && !heroes.Contains(s.Id))
+                .Select(s => (Site: s, Distance: DemoHexWorld.Distance(here, new DemoCellRef(s.Column, s.Row))))
+                .Where(x => x.Distance <= reach)
+                .OrderBy(x => DemoRealms.Top(x.Site.Id, lieges) == top ? 0 : 1).ThenBy(x => x.Distance).ThenBy(x => x.Site.Id)
+                .Select(x => (int?)x.Site.Id).FirstOrDefault();
+            if (mate is { } id)
+                all.Add(id);
+        }
+        return all;
+    }
+
+    private IReadOnlyList<DemoSeaLane> SeaLanesFor(IReadOnlyList<DemoMonsterNest> nests)
+        => DemoSeaLanes.Build(Map, Ports(), nests, SeaIce()); // 第 08-101 章：霜雪時代結冰的海
+
+    /// <summary>第 08-101 章：下一週結算時結冰的海（霜雪時代南北兩端的海；其他時代沒有）。</summary>
+    public IReadOnlySet<DemoCellRef> SeaIce() => DemoAges.Ice(AgeAtWeek(checked(CommittedWeeks + 1)), Map);
 
     /// <summary>
     /// 推進到下一個排程日，整天是一次原子提交（第 03 章 a 節，44F Stage 4～6）：
@@ -1052,7 +1088,7 @@ public sealed partial class DemoObserverWorld
                 wells: id => DemoKnowledge.Wells(_knowledge, _sites.Settlements, id, checked(CommittedWeeks + 1)), // 第 08-11 章：掘井
                 sourcePercent: s => checked(CachedBoost(s, checked(CommittedWeeks + 1))
                     + DemoEnvironment.SourcePercent(_wildlife.Spells, s, checked(CommittedWeeks + 1))
-                    + DemoAges.SourcePercent(AgeAtWeek(checked(CommittedWeeks + 1)))), // 第 08-6c 章：霜雪時代減產 // 第 08-12 章；第 08-8 章 B2 生計文化；第 12-1 章 C1 狩獵、C3b 熱浪野火；第 08-14 章：加成每月更新
+                    + DemoAges.SourcePercent(AgeAtWeek(checked(CommittedWeeks + 1)), s.Kind)), // 第 08-6c 章：霜雪時代減產；第 08-101 章：烈日時代農田減產 // 第 08-12 章；第 08-8 章 B2 生計文化；第 12-1 章 C1 狩獵、C3b 熱浪野火；第 08-14 章：加成每月更新
                 beastAttack: !laws.BeastAttacks ? (Func<DemoMigrationBatch, long>?)null : b => DemoWildlife.AttackDeaths(_wildlife, Map, b, checked(CommittedWeeks + 1), _rng,
                     _knowledge.Knows(b.FromSettlementId, DemoTechnology.Of(DemoWildlife.ArcheryTech))), // 第 12-1 章 C2
                 disaster: id => strikes.GetValueOrDefault(id), // 第 12-1 章 C3
@@ -1068,7 +1104,7 @@ public sealed partial class DemoObserverWorld
                 barters: _demography is null ? null : id => _knowledge.Knows(id, DemoTechnology.Of(DemoFoodTrade.BarterTech)),
                 seaMarkets: SeaTrade(nestsNow), // 第 08-42 章：海運（本週開始時的航線）
                 sailReach: id => IsPort(id) ? DemoSeaLanes.TempPortVoyageReach : CanSail(id) ? DemoSeaLanes.TempBoatVoyageReach : 0, // 第 08-44 章：航海殖民
-                seaBlocked: nestsNow.Where(n => n.AtSea && !n.Dormant && n.Monsters > 0).SelectMany(n => n.Cells).ToHashSet(),
+                seaBlocked: nestsNow.Where(n => n.AtSea && !n.Dormant && n.Monsters > 0).SelectMany(n => n.Cells).Concat(SeaIce()).ToHashSet(), // 第 08-101 章：結冰的海
                 spoilageCutPercent: id => BuildingBonus(id).SpoilageCutPercent); // 第 08-37 章：糧倉
             DemoPerf.Mark("週結算");
             commit.StageLedger(outcome);
@@ -1080,7 +1116,7 @@ public sealed partial class DemoObserverWorld
                 var lifecycle = DemoHumanLifecycle.Apply(outcome, _demography, new DemoPopulationDraws(_rng), new DemoNames(_rng),
                     checked(_history.LastEventId + 1), _knowledge,
                     id => _culture.MainCultureOf(id) is { } c && _culture.Culture(c)?.Traits.Contains("CT_STRONG_RULE") == true, // 第 08-8 章 B2
-                    DemoHeroes.Deeds(LatestWeek?.Events), // 第 08-10i 章：上一週殺光地下城怪物的聚落出一位英雄
+                    HeroDeeds(checked(CommittedWeeks + 1)), // 第 08-10i 章：上一週立下事蹟的聚落出一位英雄；第 08-101 章：奇蹟時代鄰近的聚落也出一位
                     HouseGivenNames); // 第 08-10k 節：世襲取名避開這一脈用過的名
                 DemoPerf.Mark("生死");
                 // 第 08-6 章：生死之後累積知識（習得技術、時代開始的事件接在本週事件之後）。
@@ -1127,7 +1163,8 @@ public sealed partial class DemoObserverWorld
                     checked(landNextId + cleared.Count + split.Count),
                     id => ChronicleOf(id).Tier, // 第 08-10l 節：創立者的稱號依聚落等級
                     LiegeOf(Realms()), // 第 08-22g 章：改宗（上級＝上週結束時的隸屬）
-                    _weeks.IsEmpty ? null : _weeks[_weeks.Count - 1].Events); // 第 08-94 章：上一週的宣戰與征服（聖地之戰）
+                    _weeks.IsEmpty ? null : _weeks[_weeks.Count - 1].Events, // 第 08-94 章：上一週的宣戰與征服（聖地之戰）
+                    DemoAges.HolyFervor(AgeAtWeek(report.Week))); // 第 08-101 章：烈日時代朝聖
                 culture = culture with { Faith = faith };
                 DemoPerf.Mark("信仰");
                 // 第 12-1 章 C1：野生動物年結算（狩獵用本週習得後的知識）；C3b：熱浪、野火的開始與結束（事件接在信仰之後）。
