@@ -410,10 +410,18 @@ public partial class ObserverRoot : Control
         var loadButtons = new Button[DemoSaveSlots.TempSlotCount + 1];
         _slotLabels = new Label[DemoSaveSlots.TempSlotCount + 1];
         _verifyButtons = new Button[DemoSaveSlots.TempSlotCount + 1];
+        _slotCards = new PanelContainer[DemoSaveSlots.TempSlotCount + 1];
         for (var slot = 1; slot <= DemoSaveSlots.TempSlotCount; slot++)
         {
+            // 第 08-90 章：每個存檔槽一張卡（左邊圖示、左框顏色依狀態：可讀綠、空灰、壞紅）。
+            var card = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            saveBox.AddChild(card);
+            _slotCards[slot] = card;
             var row = new HBoxContainer();
-            saveBox.AddChild(row);
+            row.AddThemeConstantOverride("separation", 8);
+            card.AddChild(row);
+            if (SmallIcon("ic_stat_35", 24) is { } slotIcon)
+                row.AddChild(slotIcon);
             var label = new Label
             {
                 SizeFlagsHorizontal = SizeFlags.ExpandFill,
@@ -1154,10 +1162,28 @@ public partial class ObserverRoot : Control
             $"Famine={DemoSeed} ConfirmRequired=1 SlotsUnchanged=1");
     }
 
+    private PanelContainer[] _slotCards = Array.Empty<PanelContainer>();
+
     private void RefreshSlots()
     {
         foreach (var info in DemoSaveSlots.ListAll())
-            _slotLabels[info.Slot].Text = info.Describe();
+        {
+            var text = info.Describe();
+            _slotLabels[info.Slot].Text = text;
+            if (info.Slot < _slotCards.Length && _slotCards[info.Slot] is { } card)
+            {
+                var edge = text.EndsWith("｜可讀", StringComparison.Ordinal) ? new Color(0.25f, 0.55f, 0.20f)
+                    : text.Contains("無法辨識", StringComparison.Ordinal) || text.Contains("不合法", StringComparison.Ordinal) ? new Color(0.70f, 0.15f, 0.10f)
+                    : new Color(0.55f, 0.50f, 0.42f);
+                card.AddThemeStyleboxOverride("panel", ArtAssets.Track(new StyleBoxFlat
+                {
+                    BgColor = new Color(0.98f, 0.94f, 0.84f, 0.55f), BorderColor = edge,
+                    BorderWidthLeft = 4, BorderWidthRight = 1, BorderWidthTop = 1, BorderWidthBottom = 1,
+                    CornerRadiusTopLeft = 4, CornerRadiusTopRight = 4, CornerRadiusBottomLeft = 4, CornerRadiusBottomRight = 4,
+                    ContentMarginLeft = 8, ContentMarginRight = 8, ContentMarginTop = 4, ContentMarginBottom = 4
+                }));
+            }
+        }
     }
 
     /// <summary>
