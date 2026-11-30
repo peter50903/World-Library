@@ -693,6 +693,7 @@
 | `godot/Scripts/UiFonts.cs` | 1 | 第 08-74 章找不到粗體中文字型時的描粗程度 |
 | `godot/Scripts/ObserverRoot.Conflicts.cs` | 1 | 第 08-80 章左上角衝突卡片最多幾張、寬度 |
 | `godot/Scripts/ObserverRoot.OutlinerVisual.cs` | 1 | 第 08-84 章右側總覽趨勢線點數與間隔、分區最多幾列 |
+| `godot/Scripts/ObserverRoot.TopBarVisual.cs` | 1 | 第 08-87 章頂部列增減跟幾週前比 |
 | `godot/Scripts/ObserverRoot.YearChart.cs` | 2 | 第 08 章 b 節圖表高度、冒煙用圖表尺寸 |
 | `godot/Scripts/ObserverRoot.EventDetail.cs` | 2 | 第 05 章 b2 世界紀錄以 TEMP 重大事件種類標紅；第 03 章 b 節冒煙核對 TEMP 事件類型 |
 | `src/WorldSimulation.Core/History/WorldEvent.cs` | 4 | 第 03 章 b 節：根因分類「生命週期」暫定；第 08-6 章「知識」；第 08-8 章 B4「文化」；第 12-1 章 C3「天災」 |

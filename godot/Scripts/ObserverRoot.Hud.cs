@@ -215,6 +215,7 @@ public partial class ObserverRoot
         _topStats.HorizontalAlignment = HorizontalAlignment.Center;
         _topStats.ClipText = true;
         row.AddChild(_topStats);
+        BuildTopBarVisual(row); // 第 08-87 章：時代徽章、圖示數字與一年增減
 
         // 糧食／本週出生／本週死亡：圖示＋數字（素材缺少時只有文字）。
         _topFood = AddStat(row, ArtAssets.IconFood, "全世界聚落糧食庫存");
@@ -1139,6 +1140,7 @@ public partial class ObserverRoot
         var realms = _hexMap.Territory.Realm.Values.Distinct().Count();
         _topStats.Text = string.Create(CultureInfo.InvariantCulture,
             $"人口 {_world.WorldPopulation}｜聚落 {_world.Sites.Settlements.Count(x => !x.IsRuin)}｜勢力 {realms}");
+        RefreshTopBarVisual(realms); // 第 08-87 章
         _topFood.Text = string.Create(CultureInfo.InvariantCulture, $"糧食 {food}");
         _topBirths.Text = string.Create(CultureInfo.InvariantCulture, $"出生 {births}");
         _topDeaths.Text = string.Create(CultureInfo.InvariantCulture, $"死亡 {deaths}");
