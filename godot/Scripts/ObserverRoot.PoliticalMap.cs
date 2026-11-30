@@ -243,6 +243,18 @@ public partial class ObserverRoot
                 await Shot("17_coast_close");
             }
         }
+        // 第 08-99a 章：地形第 2 步——成片丘陵最密的一格（山、積雪）拉近與中距離各一張。
+        var peak = world.Map.Cells.Where(x => x.Terrain == DemoTerrain.Hills)
+            .OrderByDescending(x => world.Map.Within(x, 2).Count(n => n.Terrain == DemoTerrain.Hills)).ThenBy(x => x.Row).ThenBy(x => x.Column)
+            .FirstOrDefault();
+        if (peak is not null)
+        {
+            _hexMap.ZoomToCell(peak, 72f);
+            await Shot("20_mountain_close");
+            _hexMap.ZoomToCell(peak, 36f);
+            await Shot("21_mountain_mid");
+            GD.Print($"WORLD_SIM_MAP_SHOT: Mountain=({peak.Column},{peak.Row}) Hills={world.Map.Within(peak, 2).Count(n => n.Terrain == DemoTerrain.Hills)}");
+        }
         SetMapMode(DemoHexMap.Mode.Culture);
         await Shot("5_culture_far");
         // 第 08-54 章：信仰模式（信仰家族的顏色、名字上的符號、聖地、跟統治者不同的條紋）。
