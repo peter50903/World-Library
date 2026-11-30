@@ -38,6 +38,18 @@ public partial class ObserverRoot
         _conflicts.Size = new Vector2(TempConflictWidth, 10);
     }
 
+    /// <summary>
+    /// 第 08-84 章（截圖：卡片疊到聚落詳情上）：每幀依詳情面板的實際寬度排——面板會被內容撐寬，版面算的寬度不準。
+    /// </summary>
+    private void FollowDetailPanel()
+    {
+        if (_conflicts is null)
+            return;
+        var left = _detailOpen && _detailPanel.Visible ? _detailPanel.Position.X + _detailPanel.Size.X + 8f : 8f;
+        if (!Mathf.IsEqualApprox(_conflicts.Position.X, left))
+            _conflicts.Position = new Vector2(left, _conflicts.Position.Y);
+    }
+
     private sealed record ConflictCard(string Icon, string Title, Color Left, Color Right, float? Share, string Status, Action Open);
 
     /// <summary>由 <see cref="Refresh"/> 呼叫：依目前的戰線與地下城重排卡片。</summary>
