@@ -331,32 +331,7 @@ public partial class ObserverRoot
         AddModalPage("chart", "年度圖表", BuildYearChartPage());
         AddModalPage("laws", "世界法則", _lawsPage);
         AddModalPage("dev", "開發資訊", devPage);
-        AddModalPage("help", "說明", new Label
-        {
-            AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            Text = string.Join("\n", new[]
-            {
-                "【快捷鍵】",
-                "空白鍵：播放／暫停",
-                $"數字鍵 1～{PlaybackClock.TempDaysPerSecondOptions.Count}：切換速度（每秒 {string.Join("／", PlaybackClock.TempDaysPerSecondOptions)} 天，TEMP）",
-                "Esc：關閉視窗或左側詳情",
-                "",
-                "【地圖】",
-                "滾輪放大／縮小，按住滑鼠中鍵拖曳，左鍵點聚落、名牌或勢力範圍開左側詳情。",
-                "左下地圖模式：地形（預設）、文化、信仰、勢力。",
-                "點地圖：點聚落或名牌開聚落；點勢力範圍裡的空地，照地圖模式選到聚落、勢力、文化或信仰，在同一處再點一次往上一層；點怪物的地盤開地下城；荒野與海不選。選到的整片範圍會框起來。",
-                "",
-                "【介面】",
-                "頂部：世界時代、人口、糧食、本週出生／死亡、日期；♪ 開關背景音樂；右上「聚落清單」「編年史」「史書」切換右側面板，再按一次收合。",
-                "右側史書：把這個世界的歷史寫成一頁——每個時代一卷，有大事、人物與英雄，最後列出傳說物品、家族與勢力。",
-                "右側聚落清單：上方世界總覽；聚落依人口排序，色塊＝糧食狀況；點一列地圖置中並開詳情（現況、代表人物、技術、研究、歷史分頁）；遺跡另列在下方。",
-                "右側編年史：依年份列出重大事件（新的在上）；勾「一般事件」或用「類型」選單篩選；點聚落名稱定位地圖；較早的年份每 10 年折疊，點一下展開；點「本年出生…」列出各聚落。",
-                "右下：時間控制（播放、+1 日、5 檔速度）。左下功能列：地圖模式（地形／家系：聚落與採集範圍依源自哪個開局聚落著色／知識：依已習得的技術數著色／文化：依主要文化著色／信仰／勢力）、情境與新世界、存讀檔、說明、世界法則、開發資訊。",
-                "",
-                "所有人口、糧食與門檻都是 TEMP 示範值；介面操作不會改變世界。"
-            })
-        });
+        AddModalPage("help", "說明", HelpPage()); // 第 08-91 章：鍵帽、模式圖示、畫面各區、地圖符號
     }
 
     private void BuildModalHost()
