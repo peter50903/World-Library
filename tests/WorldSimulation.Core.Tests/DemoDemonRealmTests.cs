@@ -80,8 +80,10 @@ public sealed class DemoDemonRealmTests
         for (var week = 1; week <= 400 && !marched; week++)
         {
             var plan = DemoMonsters.Roll(week, DemoEra.Pioneer, world.Map, world.Sites, _ => 60, new[] { nest }, none, rng, age: DemoAge.Monster, demon: demon);
-            if (plan.Departures.FirstOrDefault(d => d.Kind == DemoSettlementEventKind.SwarmSetOut) is { Text: { } text })
+            var departure = plan.Departures.FirstOrDefault(d => d.Kind == DemoSettlementEventKind.SwarmSetOut);
+            if (departure.Kind == DemoSettlementEventKind.SwarmSetOut)
             {
+                var text = departure.Text;
                 Assert.Contains("測試魔王國的魔王軍", text);
                 // 3 層＋魔物時代 1 級＋王座 1 級。
                 Assert.Contains($"{DemoCombat.MonsterLevel(dungeon) + DemoAges.TempMonsterLevels + DemoDemonRealms.TempThroneLevels} 級", text);

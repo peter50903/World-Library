@@ -41,8 +41,8 @@ public partial class DemoHexMap
                 cells.UnionWith(nest.Cells);
             }
             if (Sites is not null)
-                foreach (var s in Sites.Settlements.Where(s => realm.Occupied.Contains(s.Id)))
-                    cells.Add(new DemoCellRef(s.Column, s.Row));
+                foreach (var lost in Sites.Settlements.Where(s => realm.Occupied.Contains(s.Id)))
+                    cells.Add(new DemoCellRef(lost.Column, lost.Row));
         }
         _demonCells = cells;
         return cells;
@@ -63,9 +63,9 @@ public partial class DemoHexMap
         var far = cellPx < TempMidCellPx;
         // 魔物佔領地：遺跡上一個暗紅叉（拉近才畫）。
         if (!far && Sites is not null)
-            foreach (var s in Sites.Settlements.Where(s => realm.Occupied.Contains(s.Id)))
+            foreach (var lost in Sites.Settlements.Where(s => realm.Occupied.Contains(s.Id)))
             {
-                var at = PoliticalCenter(origin, cellPx, s.Column, s.Row);
+                var at = PoliticalCenter(origin, cellPx, lost.Column, lost.Row);
                 var k = Mathf.Clamp(cellPx * 0.16f, 5f, 10f);
                 foreach (var (a, b) in new[] { (new Vector2(-k, -k), new Vector2(k, k)), (new Vector2(k, -k), new Vector2(-k, k)) })
                 {

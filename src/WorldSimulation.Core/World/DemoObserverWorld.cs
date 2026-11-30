@@ -987,8 +987,8 @@ public sealed partial class DemoObserverWorld
             var monsterLand = nestsNow.SelectMany(n => n.Cells.Append(n.Dungeon.Cell)).ToHashSet();
             // 第 08-96 章：魔物佔領地（被魔王軍攻破的遺跡）在魔王國存在時不能重建。
             if (demonNow is not null)
-                foreach (var s in _sites.Settlements.Where(s => demonNow.Occupied.Contains(s.Id)))
-                    monsterLand.Add(new DemoCellRef(s.Column, s.Row));
+                foreach (var lost in _sites.Settlements.Where(s => demonNow.Occupied.Contains(s.Id)))
+                    monsterLand.Add(new DemoCellRef(lost.Column, lost.Row));
             var strikes = monsters.Strikes.Count == 0 ? natural
                 : natural.Concat(monsters.Strikes.Where(kv => !natural.ContainsKey(kv.Key))).ToDictionary(kv => kv.Key, kv => kv.Value);
             // 第 08-19b 章：武力抗爭的交戰（天災、怪物優先；與天災同一欄週帳）。
