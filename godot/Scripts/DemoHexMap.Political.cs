@@ -741,6 +741,7 @@ public partial class DemoHexMap
         DemoAge.Frost => (new Color(0.88f, 0.96f, 1.12f, 0.40f), 0.10f, 0f),
         DemoAge.Chaos => (new Color(1.02f, 0.78f, 0.76f, 0.35f), 0.20f, 0f),
         DemoAge.Miracle => (new Color(1.04f, 1.00f, 0.92f, 0.20f), 0f, 1f),
+        DemoAge.Monster => (new Color(0.92f, 0.62f, 0.66f, 0.50f), 0.40f, 0f), // 第 08-95 章：魔物時代整片偏暗紅、四角壓暗
         _ => (new Color(1f, 1f, 1f, 0f), 0f, 0f)
     };
 }

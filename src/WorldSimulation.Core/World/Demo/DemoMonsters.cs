@@ -81,7 +81,7 @@ public static class DemoMonsters
     public const int TempSwarmMinLayers = 2;
 
     /// <summary>第 12-2j 章：這個時代沉寂的地下城要幾週才甦醒。</summary>
-    public static int DormantWeeks(DemoAge? age) => age == DemoAge.Dark ? TempDarkDormantWeeks : TempDormantWeeks;
+    public static int DormantWeeks(DemoAge? age) => age is DemoAge.Dark or DemoAge.Monster ? TempDarkDormantWeeks : TempDormantWeeks; // 第 08-95 章：魔物時代也提早甦醒
 
     /// <summary>【TEMP】襲擊機率：每隻怪物每週 1%、最多 8%（第 08-18l 章：原 3%、25%，地下城附近的村子幾乎每月被襲擊而人口流失）。</summary>
     public const int TempRaidPercentPerMonster = 1, TempMaxRaidPercent = 8;
@@ -181,7 +181,12 @@ public static class DemoMonsters
     public const int TempSwarmPercent = 4, TempSwarmReach = 6, TempSwarmDeathPercent = 25, TempSwarmSpentDivisor = 2, TempSwarmLastStand = 3;
 
     /// <summary>第 12-2h 章：這個時代的獸潮機率（黑暗、混沌時代怪物猖獗，機率加倍——人類與怪物輪流佔上風）。</summary>
-    public static int SwarmPercent(DemoAge? age) => age is DemoAge.Dark or DemoAge.Chaos ? TempSwarmPercent * 2 : TempSwarmPercent;
+    public static int SwarmPercent(DemoAge? age) => age switch
+    {
+        DemoAge.Dark or DemoAge.Chaos => TempSwarmPercent * 2,
+        DemoAge.Monster => TempSwarmPercent * 3, // 第 08-95 章：魔物時代獸潮不斷
+        _ => TempSwarmPercent
+    };
 
     /// <summary>第 12-2h 章：獸潮攻得破的聚落層級（3 級地下城連城鎮也攻得破）。</summary>
     /// <summary>
@@ -402,7 +407,7 @@ public static class DemoMonsters
                 return area.Count == 0 ? int.MaxValue : area.Min(c => DemoHexWorld.Distance(c, home));
             }
             var left = monsters;
-            var level = DemoCombat.MonsterLevel(nest.Dungeon);
+            var level = DemoCombat.MonsterLevel(nest.Dungeon) + DemoAges.MonsterLevels(age); // 第 08-95 章：魔物時代怪物更強
             // 第 08-42 章：海上的怪物只打得到沿岸的聚落，也只有出得了海的聚落討伐得到（海戰）。
             var sea = nest.AtSea;
             // 第 08-67 章：陸上的怪物只打得到陸路走得到的聚落（不會穿過海）。

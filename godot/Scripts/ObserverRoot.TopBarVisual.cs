@@ -27,6 +27,7 @@ public partial class ObserverRoot
         DemoAge.Chaos => new Color(0.55f, 0.12f, 0.10f),
         DemoAge.Frost => new Color(0.25f, 0.42f, 0.60f),
         DemoAge.Miracle => new Color(0.20f, 0.52f, 0.48f),
+        DemoAge.Monster => new Color(0.42f, 0.06f, 0.12f), // 第 08-95 章：魔物時代暗紅
         _ => new Color(0.45f, 0.35f, 0.20f)
     };
 
