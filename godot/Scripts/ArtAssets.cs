@@ -34,6 +34,12 @@ public static class ArtAssets
     public const string MapForest = "res://assets/map/terrain_forest.png";
     public const string MapWater = "res://assets/map/water_detail.png";
 
+    /// <summary>第 08-99a 章（地形第 2 步）：丘陵的岩地、山的裸岩、山頂的雪、沙灘（GPT 畫的無縫貼圖，縮成 512×512）。</summary>
+    public const string MapRock = "res://assets/map/terrain_rock.png";
+    public const string MapMountain = "res://assets/map/terrain_mountain.png";
+    public const string MapSnow = "res://assets/map/terrain_snow.png";
+    public const string MapSand = "res://assets/map/terrain_sand.png";
+
     /// <summary>第 08-67 章：地圖上的船（第 08-99 章交件；缺少時畫帆船剪影）。</summary>
     public const string MapShip = "res://assets/map/ship.png";
 

@@ -41,6 +41,14 @@ uniform sampler2D tex_grass : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D tex_forest : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D tex_water : source_color, filter_linear_mipmap, repeat_enable;
 uniform float tex_ready = 0.0;
+// 第 08-99a 章（地形第 2 步）：丘陵的岩地、山的裸岩、山頂的雪、沙灘；高度圖（R＝山的高度，見 DemoHexMap.Relief）。
+uniform sampler2D tex_rock : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D tex_mountain : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D tex_snow : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D tex_sand : source_color, filter_linear_mipmap, repeat_enable;
+uniform float rock_ready = 0.0;
+uniform sampler2D relief : filter_linear, repeat_disable;
+uniform float relief_ready = 0.0;
 // 第 08-66 章：紙地圖的素材（羊皮紙、墨線圖案）到了才切紙地圖；有寫實材質、還沒有紙地圖素材時，遠看也是寫實地形（文明帝國的做法）。
 uniform float paper_ready = 0.0;
 // 第 08-83 章：河流距離場（R＝到河道中心的距離÷0.75 格、G＝半寬÷0.4 格；G＝0 是沒有河）。
@@ -327,6 +335,9 @@ void fragment() {
 		// 丘陵暫時是偏土褐的乾草地（越密越褐）；真正的岩地、山與雪線是第 2 步（高度圖）。
 		// 第 08-62 章（使用者 2026-11-29：山脈顏色太淺，深一點更像山）：土褐改深、偏灰，越密越暗。
 		vec3 htex = mix(gtex, vec3(0.40, 0.35, 0.26) * (luma(gtex) / 0.47), 0.45 + 0.35 * hmask) * (1.0 - 0.12 * hmask);
+		// 第 08-99a 章：有岩地素材時丘陵改成土褐岩地（越密越暗）。
+		if (rock_ready > 0.5)
+			htex = tex_notile(tex_rock, cell / 4.0) * (0.92 + 0.16 * macro2) * (1.0 - 0.10 * hmask);
 		vec3 base = mix(gtex, htex, clamp(hill * 1.3, 0.0, 1.0));
 		// 森林邊緣依樹冠的明暗一叢叢咬進草原（高度混合），不是兩種顏色的漸層。
 		// 第 08-65 章（第 1 步收尾）：交界窄一點、樹冠明暗影響大一點，邊緣是一叢叢清楚的樹冠（原本偏糊）；離海岸 0.3 格內不長樹，留出沙灘。
@@ -337,11 +348,27 @@ void fragment() {
 		float fshadow = smoothstep(0.46, 0.54, land_mix(cs - vec2(0.10, 0.10)).y + crown) * shore;
 		base *= 1.0 - max(fshadow - fwt, 0.0) * 0.26;
 		base = mix(base, ftex, fwt);
-		// 地勢的明暗沿用雜訊高度（丘陵越密越明顯）；第 2 步改成由地形推的高度圖。
-		vec3 rground = base * (1.0 + (lit - 0.5) * (0.03 + hill * 0.65));
+		// 第 08-99a 章（地形第 2 步）：成片丘陵的中心是山（裸岩），最高處積雪；山的明暗加上高度圖的坡向（光從左上）。
+		float mtn = 0.0;
+		float rlit = 0.5;
+		if (rock_ready > 0.5 && relief_ready > 0.5) {
+			float rel = texture(relief, cell / grid).r;
+			float jag = vnoise(cell * 1.9 + vec2(5.0, 1.0)) - 0.5;
+			mtn = smoothstep(0.40, 0.64, rel + jag * 0.20) * clamp(hill * 1.4, 0.0, 1.0);
+			float rx = texture(relief, (cell + vec2(0.6, 0.0)) / grid).r - texture(relief, (cell - vec2(0.6, 0.0)) / grid).r;
+			float ry = texture(relief, (cell + vec2(0.0, 0.6)) / grid).r - texture(relief, (cell - vec2(0.0, 0.6)) / grid).r;
+			rlit = clamp(0.5 - (rx + ry) * 1.1, 0.0, 1.0);
+			float snow = smoothstep(0.74, 0.90, rel + jag * 0.24 + (lit - 0.5) * 0.14) * mtn;
+			base = mix(base, tex_notile(tex_mountain, cell / 4.0) * (0.90 + 0.20 * macro2), mtn);
+			base = mix(base, tex_notile(tex_snow, cell / 4.0), snow);
+		}
+		// 地勢的明暗：雜訊高度（丘陵越密越明顯）＋高度圖的坡向（山）。
+		vec3 rground = base * (1.0 + (lit - 0.5) * (0.03 + hill * 0.65 + mtn * 0.25) + (rlit - 0.5) * mtn * 0.55);
 		// 沙灘：陸地靠海的一窄條（樣張的沙色）。
 		float rbeach = (1.0 - smoothstep(0.0, 0.30, -sd)) * (1.0 - is_water) * (1.0 - hill * 0.6);
-		rground = mix(rground, vec3(0.84, 0.76, 0.62) * (0.95 + 0.10 * vnoise(cell * 7.0)), rbeach * 0.80);
+		// 第 08-99a 章：有沙灘素材時用素材。
+		vec3 sandcol = rock_ready > 0.5 ? tex_notile(tex_sand, cell / 3.0) * (0.96 + 0.08 * macro2) : vec3(0.84, 0.76, 0.62) * (0.95 + 0.10 * vnoise(cell * 7.0));
+		rground = mix(rground, sandcol, rbeach * 0.85);
 		ground = rground;
 	} else {
 		// 第 08-41 章：沙灘——陸地靠海的一窄條偏暖（丘陵、森林少一點）。
