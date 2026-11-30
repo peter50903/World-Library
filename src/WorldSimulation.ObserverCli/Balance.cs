@@ -9,11 +9,12 @@ namespace WorldSimulation.ObserverCli;
 /// 第 12-2h 章：人類與怪物的消長（使用者 2026-11-18：雙方勢均力敵、輪流佔上風）。普通世界（人類採集）每 10 年取一次，
 /// 每個種子印一行：人口、出生、怪物害死的人、有人聚落、城鎮與城市、最大聚落的人口、遺跡（第 12-2i 章：重建過的不算）、在遺跡上重建、獸潮次數與攻破、
 /// 殺死的怪物、殺光的地下城、活著的地下城與怪物數、時代。只讀世界，不改規則；給調整獸潮、襲擊與討伐的數值用。
-/// 用法：--balance [--seeds a,b,c] [--years 100] [--map small|medium|large]
+/// 第 08-93 章：另外記戰爭、征服、聖地之戰，活著的信仰、聖地數與聖地易手（第 08-82 章的稀少聖地）；地圖可選玩家的四種大小。
+/// 用法：--balance [--seeds a,b,c] [--years 100] [--map wide|large|vast|huge|small|medium]
 /// </summary>
 public static class Balance
 {
-    private const string Usage = "用法：--balance [--seeds a,b,c] [--years 1～1000] [--map small|medium|large]";
+    private const string Usage = "用法：--balance [--seeds a,b,c] [--years 1～1000] [--map wide|large|vast|huge|small|medium]";
 
     public static int Run(IReadOnlyList<string> args, TextWriter output, int daysPerYear)
     {
@@ -57,7 +58,7 @@ public static class Balance
         }
         var text = new StringBuilder(tracker.Line(seed, size));
         // 第 12-2i 章：小地圖跑完再存讀檔一次（遺跡上重建的聚落也要讀得回來）。
-        if (size == DemoMapSize.Small)
+        if (size is DemoMapSize.Small or DemoMapSize.Wide) // 第 08-93 章：玩家的小地圖也存讀檔一次
         {
             try
             {
@@ -97,6 +98,7 @@ public sealed class BalanceTracker
     {
         public long Population, Births, MonsterDeaths, WarDeaths, Slain, Largest, Tax, Trade;
         public int Living, Ruins, Rebuilt, Swarms, Overruns, Cleared, Lairs, Monsters, Towns, Cities, Capitals, Kingdoms;
+        public int Wars, Conquests, HolyWars, Faiths, HolySites, HolySwaps; // 第 08-93 章
         public string Crown = "", CityFacilities = "";
         public char Age, Era;
     }
@@ -135,6 +137,17 @@ public sealed class BalanceTracker
                     case DemoSettlementEventKind.DungeonCleared:
                         _current.Cleared++;
                         break;
+                    case DemoSettlementEventKind.WarDeclared: // 第 08-93 章
+                        _current.Wars++;
+                        if (e.Cause.Contains("奪回聖地", StringComparison.Ordinal))
+                            _current.HolyWars++;
+                        break;
+                    case DemoSettlementEventKind.Conquered:
+                        _current.Conquests++;
+                        break;
+                    case DemoSettlementEventKind.FaithConverted when e.Cause.StartsWith("聖地易手", StringComparison.Ordinal):
+                        _current.HolySwaps++;
+                        break;
                     case DemoSettlementEventKind.SettlementFounded when world.Sites.RebuiltOn(e.SettlementId) is not null:
                         _current.Rebuilt++; // 第 12-2i 章：在遺跡上重建
                         break;
@@ -164,6 +177,9 @@ public sealed class BalanceTracker
         _current.Lairs = nests.Count(n => !n.Dormant && n.Monsters > 0);
         _current.Monsters = nests.Where(n => !n.Dormant).Sum(n => n.Monsters);
         _current.Age = DemoAges.Name(world.Age)[0];
+        var faiths = world.Culture.Faith.Faiths.Where(f => f.ExtinctWeek == 0).ToList(); // 第 08-93 章
+        _current.Faiths = faiths.Count;
+        _current.HolySites = faiths.Select(f => f.HolySite).Distinct().Count();
         _steps.Add(_current);
         _current = new Step();
     }
@@ -192,6 +208,8 @@ public sealed class BalanceTracker
             Row("殺怪", s => s.Slain.ToString(CultureInfo.InvariantCulture)),
             Row("殺光", s => s.Cleared.ToString(CultureInfo.InvariantCulture)),
             Row("巢/怪", s => string.Create(CultureInfo.InvariantCulture, $"{s.Lairs}/{s.Monsters}")),
+            Row("戰/征/聖戰", s => string.Create(CultureInfo.InvariantCulture, $"{s.Wars}/{s.Conquests}/{s.HolyWars}")), // 第 08-93 章
+            Row("信仰/聖地/易手", s => string.Create(CultureInfo.InvariantCulture, $"{s.Faiths}/{s.HolySites}/{s.HolySwaps}")),
             Row("時代", s => s.Age.ToString()),
             Row("紀元", s => s.Era.ToString())
         });
