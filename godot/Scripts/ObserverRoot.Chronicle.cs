@@ -316,9 +316,9 @@ public partial class ObserverRoot
     {
         DemoChronicleCategory.Realm => ("⚔", "#8a1c10"),
         DemoChronicleCategory.Faith or DemoChronicleCategory.Culture => ("✦", "#5b2a86"),
-        DemoChronicleCategory.Disaster or DemoChronicleCategory.Famine or DemoChronicleCategory.Hunger => ("⚡", "#b35a00"),
+        DemoChronicleCategory.Disaster or DemoChronicleCategory.Famine or DemoChronicleCategory.Hunger => ("⚡", "#8a4400"),
         DemoChronicleCategory.Wilds => ("☠", "#5a1010"),
-        DemoChronicleCategory.Era or DemoChronicleCategory.Representative => ("★", "#8a6200"),
+        DemoChronicleCategory.Era or DemoChronicleCategory.Representative => ("★", "#6e4e00"),
         DemoChronicleCategory.Ruin => ("✝", "#4a3f31"),
         DemoChronicleCategory.Knowledge => ("✎", "#2a5a7a"),
         _ => ("▲", "#3c5a1e")
