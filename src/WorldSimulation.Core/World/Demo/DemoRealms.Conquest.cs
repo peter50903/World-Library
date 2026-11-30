@@ -58,6 +58,46 @@ public static partial class DemoRealms
     /// <summary>第 08-82 章【TEMP】聖地之戰：聖地要在本國幾格內；宣戰機率再加幾 %。</summary>
     public const int TempHolyWarReach = 14, TempHolySiteWarBonusPercent = 15;
 
+    /// <summary>
+    /// 【TEMP】第 08-103 章（使用者 2026-12-01 同意：一場戰爭打下一片）：地圖倍率每多 100%，戰爭目標周圍幾格內守方的聚落一併割讓。
+    /// 小地圖（倍率 100%）是 0＝只拿戰爭目標，跟原本一樣；中 2 格、大 4 格、巨大 6 格。
+    /// </summary>
+    public const int TempRegionRadius = 4;
+
+    /// <summary>第 08-103 章：割讓區的半徑（格）。</summary>
+    public static int RegionRadius(int scalePercent) => Math.Max(0, TempRegionRadius * (scalePercent - 100) / 100);
+
+    /// <summary>
+    /// 第 08-103 章：隨戰爭目標一併割讓的守方聚落——目標周圍 <paramref name="radius"/> 格內、屬於守方、不是守方首都、
+    /// 不在目標底下（目標的下級本來就跟著走）；只列上級不在割讓區裡的（下級跟著上級走）。依編號排序。
+    /// </summary>
+    public static IReadOnlyList<int> Region(int target, int defender, int radius, IEnumerable<DemoSettlement> settlements,
+        IReadOnlyDictionary<int, int> lieges, Func<int, bool> alive)
+    {
+        ArgumentNullException.ThrowIfNull(settlements);
+        ArgumentNullException.ThrowIfNull(lieges);
+        ArgumentNullException.ThrowIfNull(alive);
+        if (radius <= 0 || target == defender)
+            return Array.Empty<int>();
+        var all = settlements.ToList();
+        if (all.FirstOrDefault(s => s.Id == target) is not { } at)
+            return Array.Empty<int>();
+        var center = new DemoCellRef(at.Column, at.Row);
+        IEnumerable<int> Above(int id)
+        {
+            for (var guard = 0; guard < 64 && lieges.TryGetValue(id, out var up); guard++)
+            {
+                yield return up;
+                id = up;
+            }
+        }
+        var inside = all.Where(s => s.Id != target && s.Id != defender && alive(s.Id)
+                && DemoHexWorld.Distance(center, new DemoCellRef(s.Column, s.Row)) <= radius
+                && Top(s.Id, lieges) == defender && !Above(s.Id).Contains(target))
+            .Select(s => s.Id).ToHashSet();
+        return inside.Where(id => !Above(id).Any(inside.Contains)).OrderBy(id => id).ToList();
+    }
+
     public const int TempConquestStrengthPercent = 120, TempConquestChancePercent = 25, TempHolyWarBonusPercent = 15, TempCultureWarBonusPercent = 10, TempHomePercent = 125, TempSurrenderPercent = 500;
 
     /// <summary>
@@ -307,6 +347,17 @@ public static partial class DemoRealms
         Func<int, bool> alive, Func<int, string> name, Action<int, DemoSettlementEventKind, long, string> add, RngRegistry rng, bool declare)
     {
         var fighting = new HashSet<int>();
+        var regionRadius = RegionRadius(DemoTerritory.MapScalePercent(ctx.Map)); // 第 08-103 章：大地圖一場戰爭打下一片
+        // 第 08-103 章：戰爭目標周圍守方的聚落一併割讓（各記一筆「征服」，原本的勢力之後可以收復）。
+        void Cede(int target, int defender, int winner)
+        {
+            foreach (var id in Region(target, defender, regionRadius, ctx.Sites.Settlements, lieges, alive).Where(id => !busy.Contains(id)))
+            {
+                add(id, DemoSettlementEventKind.Conquered, winner, $"{name(id)}隨{name(target)}一併割讓給{name(winner)}");
+                lieges[id] = winner;
+                busy.Add(id);
+            }
+        }
         foreach (var w in fold.Wars.Values.OrderBy(x => x.AttackerId))
         {
             // 第 08-22a 章（參考 CK3）：圍城、攻陷與戰爭分數決定勝負（原本只看雙方死亡比例）。
@@ -320,10 +371,12 @@ public static partial class DemoRealms
                 End($"{name(w.TargetId)}的局勢已變，{name(w.AttackerId)}收兵");
             else if ((warScore >= TempWinScore || week >= w.EndWeek && warScore >= TempTermsScore) && Top(w.AttackerId, lieges) != w.TargetId)
             {
-                var what = w.WholeRealm ? $"{name(w.TargetId)}與它的整個勢力" : name(w.TargetId);
+                var ceded = Region(w.TargetId, w.DefenderId, regionRadius, ctx.Sites.Settlements, lieges, alive).Count(id => !busy.Contains(id));
+                var what = w.WholeRealm ? $"{name(w.TargetId)}與它的整個勢力" : ceded > 0 ? $"{name(w.TargetId)}與周圍 {ceded} 處聚落" : name(w.TargetId);
                 add(w.TargetId, DemoSettlementEventKind.Conquered, w.AttackerId, warScore >= TempWinScore
                     ? $"{name(w.AttackerId)}征服了{what}{score}"
                     : $"{name(w.DefenderId)}戰事不利，與{name(w.AttackerId)}議和，割讓{what}{score}");
+                Cede(w.TargetId, w.DefenderId, w.AttackerId); // 第 08-103 章（目標改隸之前算，周圍的聚落還屬於守方）
                 lieges[w.TargetId] = w.AttackerId;
                 busy.Add(w.TargetId);
             }
@@ -447,6 +500,7 @@ public static partial class DemoRealms
                 add(target, DemoSettlementEventKind.Conquered, king, target == defender
                     ? $"{name(king)}兵臨城下（兵力 {attack} 對 {army}），{name(target)}不戰而降，歸入{name(king)}"
                     : $"{name(king)}兵臨城下（兵力 {attack} 對 {army}），{name(target)}背離{name(defender)}，歸入{name(king)}");
+                Cede(target, defender, king); // 第 08-103 章
                 lieges[target] = king;
                 busy.Add(target);
                 busy.Add(king);
