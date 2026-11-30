@@ -85,6 +85,29 @@ public partial class ObserverRoot
         _ => null
     };
 
+    /// <summary>第 08-90 章：通知的字元圖示換成美術圖示（缺素材＝null，照舊用字元）。</summary>
+    private static Texture2D? LetterPicture(string icon) => PixelParts.Texture(icon switch
+    {
+        "⚔" => "b11_sym_battle",
+        "☠" => "ic_stat_33",
+        "⚡" => "ic_stat_31",
+        "★" => "ic_stat_23",
+        "✦" => "ic_stat_16",
+        "🏰" => "ic_stat_12",
+        "✊" => "ic_stat_13",
+        _ => "ic_stat_36"
+    });
+
+    /// <summary>第 08-90 章：通知左框的顏色（戰爭紅、怪物暗紅、天災橙、信仰紫、好消息金）。</summary>
+    private static Color LetterEdge(string icon) => icon switch
+    {
+        "⚔" or "🏰" => new Color(0.90f, 0.30f, 0.18f),
+        "☠" => new Color(0.65f, 0.10f, 0.12f),
+        "⚡" => new Color(0.95f, 0.55f, 0.15f),
+        "✦" => new Color(0.65f, 0.40f, 0.85f),
+        _ => TempGold
+    };
+
     /// <summary>【TEMP】怪物襲擊死幾人以上、一週餓死幾人以上才跳通知（太小的事不打擾）。</summary>
     private const long TempLetterRaidDeaths = 3, TempLetterStarved = 5;
 
@@ -145,9 +168,12 @@ public partial class ObserverRoot
 
     private void AddLetter(DemoSettlementEvent e, string icon, string text, bool bad, double now)
     {
+        // 第 08-90 章：通知的圖示改用美術圖示（交叉雙劍、地下城、天災、聲望、信仰…），左框顏色依種類。
+        var picture = LetterPicture(icon);
         var button = new Button
         {
-            Text = $"{icon} {text}",
+            Text = picture is null ? $"{icon} {text}" : text,
+            Icon = picture,
             Alignment = HorizontalAlignment.Left,
             ClipText = true,
             CustomMinimumSize = new Vector2(TempLetterWidth, 30),
@@ -156,14 +182,16 @@ public partial class ObserverRoot
                 + (e.Kind is DemoSettlementEventKind.WarDeclared or DemoSettlementEventKind.Occupied or DemoSettlementEventKind.ConquestBattle ? "左鍵：打開戰爭總覽" : "左鍵：定位並打開") + "　右鍵：關掉"
         };
         var tint = bad ? new Color(0.45f, 0.10f, 0.07f, 0.92f) : new Color(0.30f, 0.22f, 0.08f, 0.92f);
+        var edge = LetterEdge(icon);
+        button.AddThemeConstantOverride("icon_max_width", 24);
         button.AddThemeStyleboxOverride("normal", new StyleBoxFlat
         {
-            BgColor = tint, BorderColor = TempGold, BorderWidthLeft = 3, BorderWidthTop = 1, BorderWidthRight = 1, BorderWidthBottom = 1,
+            BgColor = tint, BorderColor = edge, BorderWidthLeft = 5, BorderWidthTop = 1, BorderWidthRight = 1, BorderWidthBottom = 1,
             ContentMarginLeft = 8, ContentMarginRight = 6, ContentMarginTop = 4, ContentMarginBottom = 4
         });
         button.AddThemeStyleboxOverride("hover", new StyleBoxFlat
         {
-            BgColor = tint.Lightened(0.15f), BorderColor = TempGold, BorderWidthLeft = 3, BorderWidthTop = 1, BorderWidthRight = 1, BorderWidthBottom = 1,
+            BgColor = tint.Lightened(0.15f), BorderColor = edge, BorderWidthLeft = 5, BorderWidthTop = 1, BorderWidthRight = 1, BorderWidthBottom = 1,
             ContentMarginLeft = 8, ContentMarginRight = 6, ContentMarginTop = 4, ContentMarginBottom = 4
         });
         button.AddThemeColorOverride("font_color", new Color(1f, 0.95f, 0.85f));
