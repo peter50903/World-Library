@@ -45,8 +45,8 @@ public sealed record DemoWorldOverview(
         var stats = world.WorldPopulationStats; // 第 07-1 章：群體人口統計
         var latest = world.LatestWeek;
         return new DemoWorldOverview(
-            // 第 08-6 章：人類繁衍世界的時代來自知識樹（希望時代→開拓時代）。
-            world.WeeklyConfig.EraName is null ? null : DemoKnowledge.EraName(world.Era),
+            // 第 08-97 章：世界只有一種時代（世界時代）；紀元拿掉了。
+            world.WeeklyConfig.EraName is null ? null : DemoAges.Name(world.Age),
             year?.Year ?? 1,
             world.WorldPopulation,
             world.SettledPopulation,

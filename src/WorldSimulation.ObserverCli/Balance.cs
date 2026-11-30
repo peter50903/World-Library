@@ -113,7 +113,7 @@ public sealed class BalanceTracker
         public int Wars, Conquests, HolyWars, Faiths, HolySites, HolySwaps; // 第 08-93 章
         public int DemonRose, DemonFell, DemonOccupied; // 第 08-96 章
         public string Crown = "", CityFacilities = "";
-        public char Age, Era;
+        public char Age;
     }
 
     private readonly List<Step> _steps = new();
@@ -185,14 +185,13 @@ public sealed class BalanceTracker
         // 文明發展：城鎮、城市以上幾個，最大的聚落幾人。
         _current.Towns = living.Count(s => world.ChronicleOf(s.Id).Tier >= DemoSettlementTier.Town);
         _current.Cities = living.Count(s => world.ChronicleOf(s.Id).Tier >= DemoSettlementTier.City);
-        // 第 08-24 章：首都幾個、通往王權的技術與城市級設施各有幾個聚落會、世界在哪個紀元（希望、開拓、征服＝第一個王國成立）。
+        // 第 08-24 章：首都幾個、通往王權的技術與城市級設施各有幾個聚落會。
         _current.Capitals = living.Count(s => world.ChronicleOf(s.Id).Tier >= DemoSettlementTier.Capital);
         _current.Kingdoms = world.KingdomHeads().Count;
         string Knowing(params string[] techs) => string.Join('/', techs.Select(t => living.Count(s => world.Knowledge.Knows(s.Id, DemoTechnology.Of(t))))
             .Select(n => n.ToString(CultureInfo.InvariantCulture)));
         _current.Crown = Knowing("TECH_CODIFIED_LAW", "TECH_HEREDITARY_NOBILITY", "TECH_TAXATION", DemoSettlementHistory.CapitalTechId);
         _current.CityFacilities = Knowing(DemoSettlementHistory.FacilitiesOf(DemoSettlementTier.City).Select(f => f.TechId!).ToArray());
-        _current.Era = DemoKnowledge.EraName(world.Era)[0];
         _current.Largest = living.Count == 0 ? 0 : living.Max(s => world.SettlementPopulation(s.Id));
         _current.Ruins = world.Sites.Settlements.Count(world.Sites.IsStandingRuin);
         var nests = world.MonsterNests(world.CommittedWeeks);
@@ -233,8 +232,7 @@ public sealed class BalanceTracker
             Row("戰/征/聖戰", s => string.Create(CultureInfo.InvariantCulture, $"{s.Wars}/{s.Conquests}/{s.HolyWars}")), // 第 08-93 章
             Row("信仰/聖地/易手", s => string.Create(CultureInfo.InvariantCulture, $"{s.Faiths}/{s.HolySites}/{s.HolySwaps}")),
             Row("魔王/滅/佔", s => string.Create(CultureInfo.InvariantCulture, $"{s.DemonRose}/{s.DemonFell}/{s.DemonOccupied}")), // 第 08-96 章
-            Row("時代", s => s.Age.ToString()),
-            Row("紀元", s => s.Era.ToString())
+            Row("時代", s => s.Age.ToString()) // 第 08-97 章：紀元拿掉了
         });
         return text.ToString();
     }

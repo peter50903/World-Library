@@ -1143,7 +1143,7 @@ public sealed partial class DemoObserverWorld
                         DemoTerritory.NaturalLieges(lifecycle.Outcome.Sites, id => ChronicleOf(id).Tier), _rng, laws.Rebellions,
                         checked(landNextId + cleared.Count + split.Count + faithEvents.Count + environmentEvents.Count + monsterEvents.Count),
                         conquestEra: knowledge.Era == DemoEra.Conquest, wars: laws.Wars, cityWars: true); // 第 08-19e 章：征服時代的王國戰爭
-                // 第 08-19d 章：第一個王國成立時世界進入征服時代（接在最後）。
+                // 第 08-19d 章：第一個王國成立（文明里程碑；第 08-97 章起不叫紀元）（接在最後）。
                 var eraEvents = new List<DemoSettlementEvent>();
                 if (knowledge.Era == DemoEra.Pioneer)
                 {
@@ -1153,7 +1153,7 @@ public sealed partial class DemoObserverWorld
                     {
                         var site = lifecycle.Outcome.Sites.Settlements.First(s => s.Id == king);
                         eraEvents.Add(new DemoSettlementEvent(report.Week, report.WorldTime, king, site.Name, DemoSettlementEventKind.EraBegan, (long)DemoEra.Conquest,
-                            $"{site.Name}建立了第一個王國，世界進入{DemoKnowledge.EraName(DemoEra.Conquest)}【TEMP】",
+                            $"{site.Name}建立了世上第一個王國【TEMP】", // 第 08-97 章
                             EventId: checked(landNextId + cleared.Count + split.Count + faithEvents.Count + environmentEvents.Count + monsterEvents.Count + realmEvents.Count)));
                         knowledge = knowledge with { Era = DemoEra.Conquest, EraWeek = report.Week };
                     }

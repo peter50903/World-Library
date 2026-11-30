@@ -49,7 +49,7 @@ public sealed class DemoEraProgressTests
             Assert.InRange(progress.Percent, 0, 99);
             Assert.True(progress.Lines(world).Count >= 4);
         }
-        Assert.Equal("征服時代", DemoKnowledge.EraName(DemoEra.Conquest));
+        Assert.Equal("第一個王國成立", DemoKnowledge.MilestoneName(DemoEra.Conquest)); // 第 08-97 章：里程碑，不叫紀元
         Assert.Empty(world.BuildCausalIndex().Problems);
     }
 }

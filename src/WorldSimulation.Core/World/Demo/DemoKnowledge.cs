@@ -442,7 +442,10 @@ public static class DemoKnowledge
         return site is { IsFounded: true } && Before(site.FoundedFromSettlementId, site.FoundedWeek);
     }
 
-    /// <summary>第 08-6c 章：文明里程碑的說法（「時代」一詞留給世界時代）。</summary>
+    /// <summary>
+    /// 第 08-6c 章：文明里程碑的說法（「時代」一詞留給世界時代）。第 08-97 章（使用者 2026-11-30：把紀元拿掉，有時代就夠了）：
+    /// <see cref="DemoEra"/> 只是內部的文明進度（第一項技術、第一個王國），畫面與文字一律寫里程碑，不再叫「某某時代」。
+    /// </summary>
     public static string MilestoneName(DemoEra era) => era switch
     {
         DemoEra.Pioneer => "文明踏出第一步：世上有了第一項技術",
@@ -450,13 +453,6 @@ public static class DemoKnowledge
         _ => "世界的開端"
     };
 
-    public static string EraName(DemoEra era) => era switch
-    {
-        DemoEra.Hope => "希望時代",
-        DemoEra.Pioneer => "開拓時代",
-        DemoEra.Conquest => "征服時代",
-        _ => era.ToString()
-    };
 
     /// <summary>
     /// 【TEMP】08-7a 等級閘門（第 08-11 章五級）：第 1 階任何聚落；第 2 階村莊；第 3 階城鎮；第 4 階城市；第 5 階首都。
@@ -705,7 +701,7 @@ public static class DemoKnowledge
                     eraWeek = report.Week;
                     events.Add(new DemoSettlementEvent(report.Week, report.WorldTime, settlement.Id, settlement.Name,
                         DemoSettlementEventKind.EraBegan, (long)DemoEra.Pioneer,
-                        $"{settlement.Name}學會{node.Name}，世界進入{EraName(DemoEra.Pioneer)}",
+                        $"{settlement.Name}學會{node.Name}，{MilestoneName(DemoEra.Pioneer)}", // 第 08-97 章：沒有紀元，只說里程碑
                         EventId: nextEventId++, CauseEventId: learnedEvent.EventId));
                 }
             }

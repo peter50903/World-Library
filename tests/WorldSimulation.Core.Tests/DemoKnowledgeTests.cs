@@ -35,7 +35,7 @@ public sealed class DemoKnowledgeTests
         Assert.True(world.Knowledge.Knows(learned.SettlementId, technology));
         Assert.Equal(era.Week, world.Knowledge.EraWeek);
         Assert.Equal("TEMP_EV_ERA_BEGAN", world.EventHistory.Find(era.EventId)!.EventTypeId);
-        Assert.Contains("開拓時代", DemoWorldOverview.Of(world, 365).Lines()[0], StringComparison.Ordinal);
+        Assert.Contains(DemoAges.Name(world.Age), DemoWorldOverview.Of(world, 365).Lines()[0], StringComparison.Ordinal); // 第 08-97 章：只寫世界時代
         Assert.Contains(DemoSettlementHistory.Lines(world, learned.SettlementId), l => l.Contains($"學會{technology.Node.Name}", StringComparison.Ordinal));
         Assert.Contains(world.QueryCell(world.Sites.Settlements.Single(s => s.Id == learned.SettlementId).Column,
             world.Sites.Settlements.Single(s => s.Id == learned.SettlementId).Row).Lines, l => l.StartsWith($"知識：{technology.Node.Name}（第", StringComparison.Ordinal));

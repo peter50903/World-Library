@@ -136,7 +136,7 @@ public sealed record DemoSettlementChronicle(
                     or DemoSettlementEventKind.WarDeclared or DemoSettlementEventKind.Conquered or DemoSettlementEventKind.WarEnded
                     or DemoSettlementEventKind.Succession or DemoSettlementEventKind.CivilWar or DemoSettlementEventKind.Usurped or DemoSettlementEventKind.Occupied => DemoPlayerDetail.Clean(e.Cause), // 第 08-19b、08-19e、08-19f 章
                 DemoSettlementEventKind.BuildingCompleted or DemoSettlementEventKind.BuildingRuined => DemoPlayerDetail.Clean(e.Cause), // 第 08-35 章
-                _ => $"率先讓世界進入{DemoKnowledge.EraName((DemoEra)e.Count)}"
+                _ => $"率先達成文明里程碑：{DemoKnowledge.MilestoneName((DemoEra)e.Count)}" // 第 08-97 章：沒有紀元
             };
             builder[e.SettlementId] = c with { Milestones = c.Milestones.Add(new DemoChronicleLine(report.Week, text)) };
         }
