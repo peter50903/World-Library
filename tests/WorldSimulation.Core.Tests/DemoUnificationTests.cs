@@ -73,4 +73,24 @@ public sealed class DemoUnificationTests
         fold.Apply(new DemoSettlementEvent(20, TimeSpan.Zero, heads[0], "帝都", DemoSettlementEventKind.EmpireProclaimed, 85, "稱帝"));
         Assert.Empty(DemoUnification.Advance(after.FromWeek, TimeSpan.Zero, after, fold, strong, world.Sites, _ => true, new HashSet<int>(), 1));
     }
+
+    /// <summary>第 08-98a 章：勢力多的時候，每年歸附到當年的進度（剩 5 年＝四成）。</summary>
+    [Fact]
+    public void ManyRealmsSubmitYearByYearUpToThatYearsGoal()
+    {
+        var world = new DemoObserverWorld(WorldRecipe.ForSeeds(1UL, null, DemoMapSize.Wide), DemoWeeklyTempConfig.LivingForagingSample);
+        var heads = world.Sites.Settlements.Where(s => !s.IsRuin).Take(10).Select(s => s.Id).ToArray();
+        Assert.Equal(10, heads.Length);
+        var cells = new Dictionary<DemoCellRef, DemoTerritoryCell>();
+        var column = 0;
+        for (var i = 0; i < heads.Length; i++)
+            for (var k = 0; k < (i == 0 ? 2 : 1); k++)
+                cells[new DemoCellRef(column++, 0)] = new DemoTerritoryCell(heads[i], heads[i]);
+        var lands = DemoUnification.Lands(new DemoTerritoryMap(cells, new Dictionary<int, int>(), heads.ToDictionary(h => h, h => h)), new Dictionary<int, int>(), _ => true);
+        var span = new DemoAgeSpan(DemoAge.Conquest, 81, 120);
+        // 剩 5 年：目標的一半＝40%；霸主 2/11 → 要再收 3 個（5/11＝45%）。
+        var events = DemoUnification.Advance(span.ToWeek - 52 * 5, TimeSpan.Zero, span, new DemoRealms.Fold(), lands, world.Sites, _ => true, new HashSet<int>(), 1);
+        Assert.Equal(3, events.Count(e => e.Kind == DemoSettlementEventKind.VassalJoined));
+        Assert.DoesNotContain(events, e => e.Kind == DemoSettlementEventKind.EmpireProclaimed);
+    }
 }

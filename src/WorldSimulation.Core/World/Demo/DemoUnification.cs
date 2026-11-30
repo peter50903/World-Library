@@ -6,7 +6,8 @@ namespace WorldSimulation.Core.World.Demo;
 /// <item>土地＝有人聚落的勢力範圍格數（荒野、怪物的地不算；附庸的地算上級的）。土地最多的勢力是<b>霸主</b>（每週重算，霸主被滅就換人）。</item>
 /// <item>霸主：交戰造成的死傷 ×<see cref="TempHegemonBattlePercent"/>%、兵力只要跟對方一樣就出兵、對方兵力差 <see cref="TempHegemonSurrenderPercent"/>% 就不戰而降。</item>
 /// <item><b>天下歸心</b>：時代結束前 <see cref="TempFinalYears"/> 年起，霸主每年還不到 <see cref="TempTargetPercent"/>% 的土地，
-///   離它最近（同距離土地少的先）的獨立勢力就歸附。</item>
+///   離它最近（同距離土地少的先）的獨立勢力就歸附。第 08-98a 章：每年至少一個，直到當年的進度（剩 n 年＝目標的 (10−n)/10）——
+///   大地圖勢力多，原本大半要在最後 13 週一口氣歸附，改成逐年追上。</item>
 /// <item><b>一統</b>：時代最後 <see cref="TempFinalWeeks"/> 週還不到，剩下的勢力從近到遠依序歸附，直到 <see cref="TempTargetPercent"/>%——保證一定出現。
 ///   世界法則指定、不再輪替的征服時代以 <see cref="TempManualYears"/> 年為期。</item>
 /// <item>霸主一到 <see cref="TempTargetPercent"/>% 就稱帝：「某某帝國」（史書的世界大事）。之後不再保護：帝國的頭被併、亡國，或土地掉到
@@ -124,21 +125,23 @@ public static class DemoUnification
             return own.Count == 0 || theirs.Count == 0 ? int.MaxValue
                 : theirs.Min(t => own.Min(o => DemoHexWorld.Distance(new DemoCellRef(o.Column, o.Row), new DemoCellRef(t.Column, t.Row))));
         }
+        // 第 08-98a 章：當年的進度——剩 n 年時要到目標的 (TempFinalYears−n)/TempFinalYears（最後幾週＝目標）。
+        var goal = final ? TempTargetPercent : TempTargetPercent * (TempFinalYears - left / WeeksPerYear) / TempFinalYears;
         var rivals = lord.Keys.Where(h => h != hegemon && alive(h) && !fold.Liege.ContainsKey(h) && !touched.Contains(h)
                 && (final || !fold.Struggles.Values.Any(s => s.LiegeId == h || s.VassalId == h)))
             .Select(h => (Head: h, Distance: Distance(h), Land: lord[h]))
             .OrderBy(x => x.Distance).ThenBy(x => x.Land).ThenBy(x => x.Head).ToList();
+        var first = true;
         foreach (var (head, _, land) in rivals)
         {
-            if (Share() >= TempTargetPercent)
+            if (Share() >= TempTargetPercent || !first && Share() >= goal)
                 break;
+            first = false;
             Add(head, DemoSettlementEventKind.VassalJoined, hegemon, final
                 ? $"征服時代將盡，{Name(head)}歸附{Name(hegemon)}，天下歸一"
                 : $"天下歸心，{Name(head)}望風歸附霸主{Name(hegemon)}");
             lord[hegemon] = lord.GetValueOrDefault(hegemon) + land;
             lord.Remove(head);
-            if (yearly)
-                break;
         }
         if (Share() >= TempTargetPercent)
             Proclaim("");
