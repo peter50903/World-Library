@@ -426,9 +426,13 @@ public static class DemoFaiths
             if (living.FirstOrDefault(s => s.Id == claim.Key) is not { } shrine)
                 continue;
             var holder = holders[shrine.Id];
+            int Near(int faithId) => living.Count(o => o.Id != shrine.Id && holders[o.Id] == faithId && DemoKnowledge.Distance(map, shrine, o) <= TempHolySpacing);
+            // 第 08-93 章（平衡體檢：聖地每十年易手上千次，兩個信仰在聖地上每週翻來翻去）：握著聖地的信仰附近的信徒聚落也算守方，
+            // 挑戰者附近的信徒聚落要比守方多才施壓——聖地跟著附近的信徒走，不會在五五波時每週易手。
+            var defenders = holder is { } held ? Near(held) + 1 : 0; // 聖地自己也算一個守方（再減少來回易手）
             var best = claim.Where(f => f.Id != holder)
-                .Select(f => (Faith: f, Near: living.Count(o => holders[o.Id] == f.Id && DemoKnowledge.Distance(map, shrine, o) <= TempHolySpacing)))
-                .Where(x => x.Near > 0)
+                .Select(f => (Faith: f, Near: Near(f.Id)))
+                .Where(x => x.Near > defenders)
                 .Select(x => (x.Faith, Rate: TempPilgrimRate * Math.Min(x.Near, TempPilgrimMaxNear) * SpreadPercent(x.Faith) / 100
                     * Math.Clamp(100 + fervor.GetValueOrDefault(x.Faith.Id, TempFervorBase) - (holder is { } h ? fervor.GetValueOrDefault(h, TempFervorBase) : 0), 20, 200) / 100))
                 .OrderByDescending(x => x.Rate).ThenBy(x => x.Faith.Id)

@@ -294,14 +294,49 @@ public sealed partial class DemoObserverWorld
         // 第 08-32 章：建築——聚落存在、依編號排序、建築編號不重複且小於下一個編號、在建築表裡、耐久度與進度合法、庫存不為負。
         var buildings = state.TryGetProperty("Buildings", out var bd) && bd.ValueKind == JsonValueKind.Object
             ? bd.Deserialize<DemoBuildingsState>() ?? DemoBuildingsState.Empty : DemoBuildingsState.Empty;
-        if (buildings.Holdings is null || buildings.Holdings.Any(h => h?.Buildings is null)
-            || buildings.Holdings.Zip(buildings.Holdings.Skip(1)).Any(p => p.Second.SettlementId <= p.First.SettlementId)
-            || buildings.Holdings.Any(h => sites.Settlements.All(s => s.Id != h.SettlementId)
-                || h.Dwellings < 0 || h.LargeDwellings < 0 || h.RuinedDwellings < 0 || h.DwellingProgress < 0 || h.Wood < 0 || h.Stone < 0 || h.Iron < 0
-                || h.Buildings.Any(b => b is null || b.DefId is null || !DemoBuildingCatalog.Contains(b.DefId) || b.Id <= 0 || b.Id >= buildings.NextBuildingId
-                    || b.Durability is < 0 or > 1000 || b.Progress < 0 || b.SinceWeek < 0 || b.SinceWeek > weekCount || !Enum.IsDefined(b.Status)))
-            || buildings.Holdings.SelectMany(h => h.Buildings).GroupBy(b => b.Id).Any(g => g.Count() > 1))
-            Reject("建築狀態不合法");
+        // 第 08-93 章：修正前的存檔可能有小屋扣成負數（大宅壞掉時扣錯），讀檔時把負的小屋改由大宅抵（總數照舊），其他照常檢查。
+        if (buildings.Holdings is not null && buildings.Holdings.Any(h => h is not null && h.Dwellings < 0))
+            buildings = buildings with
+            {
+                Holdings = buildings.Holdings.Select(h => h is null || h.Dwellings >= 0 ? h!
+                    : h with { LargeDwellings = Math.Max(0, h.LargeDwellings + h.Dwellings), Dwellings = 0 }).ToList()
+            };
+        // 第 08-93 章（平衡體檢：小地圖百年後存檔讀不回來）：拒絕時寫出是哪個聚落、哪一項不合法，才查得出原因。
+        string? BadBuildings()
+        {
+            if (buildings.Holdings is null)
+                return "沒有領地表";
+            DemoHolding? previous = null;
+            foreach (var h in buildings.Holdings)
+            {
+                if (h?.Buildings is null)
+                    return "領地缺建築表";
+                if (previous is not null && h.SettlementId <= previous.SettlementId)
+                    return $"聚落 #{h.SettlementId} 排序錯";
+                if (sites.Settlements.All(s => s.Id != h.SettlementId))
+                    return $"聚落 #{h.SettlementId} 不存在";
+                if (h.Dwellings < 0 || h.LargeDwellings < 0 || h.RuinedDwellings < 0 || h.DwellingProgress < 0 || h.Wood < 0 || h.Stone < 0 || h.Iron < 0)
+                    return $"聚落 #{h.SettlementId} 有負數（住宅 {h.Dwellings}、大宅 {h.LargeDwellings}、毀損 {h.RuinedDwellings}、進度 {h.DwellingProgress}、木 {h.Wood}、石 {h.Stone}、鐵 {h.Iron}）";
+                foreach (var b in h.Buildings)
+                {
+                    if (b is null || b.DefId is null || !DemoBuildingCatalog.Contains(b.DefId))
+                        return $"聚落 #{h.SettlementId} 有未知建築 {b?.DefId}";
+                    if (b.Id <= 0 || b.Id >= buildings.NextBuildingId)
+                        return $"聚落 #{h.SettlementId} 的 {b.DefId} 編號 {b.Id}（下一個 {buildings.NextBuildingId}）";
+                    if (b.Durability is < 0 or > 1000 || b.Progress < 0)
+                        return $"聚落 #{h.SettlementId} 的 {b.DefId} 耐久 {b.Durability}、進度 {b.Progress}";
+                    if (b.SinceWeek < 0 || b.SinceWeek > weekCount)
+                        return $"聚落 #{h.SettlementId} 的 {b.DefId} 起始週 {b.SinceWeek}（已結算 {weekCount} 週）";
+                    if (!Enum.IsDefined(b.Status))
+                        return $"聚落 #{h.SettlementId} 的 {b.DefId} 狀態 {b.Status}";
+                }
+                previous = h;
+            }
+            return buildings.Holdings.SelectMany(h => h.Buildings).GroupBy(b => b.Id).FirstOrDefault(g => g.Count() > 1) is { } dup
+                ? $"建築編號 {dup.Key} 重複" : null;
+        }
+        if (BadBuildings() is { } why)
+            Reject("建築狀態不合法：" + why);
         candidate._buildings = buildings with { Holdings = buildings.Holdings.Select(h => h with { Buildings = h.Buildings.ToArray() }).ToArray() };
         candidate._reserves = reserves.ToImmutableSortedDictionary();
         candidate._settlementFood = food.ToImmutableSortedDictionary();

@@ -329,7 +329,9 @@ public static class DemoBuildings
                 return null;
         }
         ruinedHouses = Math.Min(ruinedHouses, h.Dwellings + h.LargeDwellings);
-        var large = Math.Min(h.LargeDwellings, ruinedHouses / 3);
+        // 第 08-93 章（平衡體檢：小地圖百年後存檔讀不回來）：大宅多、小屋少時，原本「三分之一是大宅」會讓小屋扣成負數——
+        // 小屋不夠扣的部分改扣大宅（壞掉的總數照舊）。
+        var large = Math.Clamp(Math.Max(ruinedHouses / 3, ruinedHouses - h.Dwellings), 0, h.LargeDwellings);
         return h with
         {
             Buildings = buildings,
