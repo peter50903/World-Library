@@ -225,11 +225,11 @@ public sealed class DemoAgesTests
         Assert.Equal(6, DemoAges.MarchWeeks(DemoAge.Frost, 4));
         Assert.Equal(4, DemoAges.MarchWeeks(DemoAge.Hope, 4));
         Assert.Equal(13, DemoAges.DiscontentWeeks(DemoAge.Chaos, 26));
-        Assert.Equal(2, DemoAges.MaxHeroes(DemoAge.Miracle));
+        Assert.Equal(DemoAges.TempMiracleHeroReach, DemoAges.HeroReach(DemoAge.Miracle));
         Assert.All(Enum.GetValues<DemoAge>().Where(a => a != DemoAge.Sun), a => Assert.Equal(0, DemoAges.HolyFervor(a)));
         Assert.All(Enum.GetValues<DemoAge>().Where(a => a != DemoAge.Frost), a => Assert.Equal(0, DemoAges.IceRows(a, 32)));
         Assert.All(Enum.GetValues<DemoAge>().Where(a => a != DemoAge.Chaos), a => Assert.Equal(26, DemoAges.DiscontentWeeks(a, 26)));
-        Assert.All(Enum.GetValues<DemoAge>().Where(a => a != DemoAge.Miracle), a => Assert.Equal(1, DemoAges.MaxHeroes(a)));
+        Assert.All(Enum.GetValues<DemoAge>().Where(a => a != DemoAge.Miracle), a => Assert.Equal(0, DemoAges.HeroReach(a)));
         // 結冰的海：只在南北兩端、只有海。
         var map = new DemoObserverWorld(WorldRecipe.ForSeeds(1UL, null, DemoMapSize.Wide), DemoWeeklyTempConfig.LivingForagingSample).Map;
         var rows = DemoAges.IceRows(DemoAge.Frost, map.Rows);

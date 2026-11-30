@@ -956,6 +956,37 @@ public sealed partial class DemoObserverWorld
         return lanes;
     }
 
+    /// <summary>
+    /// 第 08-10i 章：上一週立下事蹟的聚落（這一週各出一位英雄）。第 08-101 章：奇蹟時代，每個事蹟另外激勵
+    /// <see cref="DemoAges.HeroReach"/> 格內最近、沒有英雄的一個聚落也出一位（同一勢力的優先）；一個聚落同時只能有一位英雄。
+    /// </summary>
+    private IReadOnlySet<int> HeroDeeds(int week)
+    {
+        var deeds = DemoHeroes.Deeds(LatestWeek?.Events);
+        var reach = DemoAges.HeroReach(AgeAtWeek(week));
+        if (reach <= 0 || deeds.Count == 0 || _demography is null)
+            return deeds;
+        var lieges = Realms().Liege;
+        var heroes = _demography.Representatives.Where(r => r.Role == DemoRepresentativeRole.Hero).Select(r => r.SettlementId).ToHashSet();
+        var living = _sites.Settlements.Where(s => !s.IsRuin && _population.GetValueOrDefault(s.Id) > 0).ToList();
+        var all = new HashSet<int>(deeds);
+        foreach (var d in deeds.OrderBy(x => x))
+        {
+            if (living.FirstOrDefault(s => s.Id == d) is not { } at)
+                continue;
+            var top = DemoRealms.Top(d, lieges);
+            var here = new DemoCellRef(at.Column, at.Row);
+            var mate = living.Where(s => !all.Contains(s.Id) && !heroes.Contains(s.Id))
+                .Select(s => (Site: s, Distance: DemoHexWorld.Distance(here, new DemoCellRef(s.Column, s.Row))))
+                .Where(x => x.Distance <= reach)
+                .OrderBy(x => DemoRealms.Top(x.Site.Id, lieges) == top ? 0 : 1).ThenBy(x => x.Distance).ThenBy(x => x.Site.Id)
+                .Select(x => (int?)x.Site.Id).FirstOrDefault();
+            if (mate is { } id)
+                all.Add(id);
+        }
+        return all;
+    }
+
     private IReadOnlyList<DemoSeaLane> SeaLanesFor(IReadOnlyList<DemoMonsterNest> nests)
         => DemoSeaLanes.Build(Map, Ports(), nests, SeaIce()); // 第 08-101 章：霜雪時代結冰的海
 
@@ -1085,9 +1116,8 @@ public sealed partial class DemoObserverWorld
                 var lifecycle = DemoHumanLifecycle.Apply(outcome, _demography, new DemoPopulationDraws(_rng), new DemoNames(_rng),
                     checked(_history.LastEventId + 1), _knowledge,
                     id => _culture.MainCultureOf(id) is { } c && _culture.Culture(c)?.Traits.Contains("CT_STRONG_RULE") == true, // 第 08-8 章 B2
-                    DemoHeroes.Deeds(LatestWeek?.Events), // 第 08-10i 章：上一週殺光地下城怪物的聚落出一位英雄
-                    HouseGivenNames, // 第 08-10k 節：世襲取名避開這一脈用過的名
-                    DemoAges.MaxHeroes(AgeAtWeek(checked(CommittedWeeks + 1)))); // 第 08-101 章：奇蹟時代一個聚落兩位英雄
+                    HeroDeeds(checked(CommittedWeeks + 1)), // 第 08-10i 章：上一週立下事蹟的聚落出一位英雄；第 08-101 章：奇蹟時代鄰近的聚落也出一位
+                    HouseGivenNames); // 第 08-10k 節：世襲取名避開這一脈用過的名
                 DemoPerf.Mark("生死");
                 // 第 08-6 章：生死之後累積知識（習得技術、時代開始的事件接在本週事件之後）。
                 var report = lifecycle.Outcome.Report;
