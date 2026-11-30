@@ -10,9 +10,9 @@ public sealed class DemoWarRegionTests
     public void RegionRadiusGrowsOnlyOnBiggerMaps()
     {
         Assert.Equal(0, DemoRealms.RegionRadius(100));
-        Assert.Equal(2, DemoRealms.RegionRadius(150));
-        Assert.Equal(4, DemoRealms.RegionRadius(210));
-        Assert.Equal(6, DemoRealms.RegionRadius(271));
+        Assert.Equal(3, DemoRealms.RegionRadius(150));
+        Assert.Equal(6, DemoRealms.RegionRadius(210));
+        Assert.Equal(10, DemoRealms.RegionRadius(271));
     }
 
     [Fact]

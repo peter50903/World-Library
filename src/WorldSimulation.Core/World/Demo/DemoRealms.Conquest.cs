@@ -60,9 +60,9 @@ public static partial class DemoRealms
 
     /// <summary>
     /// 【TEMP】第 08-103 章（使用者 2026-12-01 同意：一場戰爭打下一片）：地圖倍率每多 100%，戰爭目標周圍幾格內守方的聚落一併割讓。
-    /// 小地圖（倍率 100%）是 0＝只拿戰爭目標，跟原本一樣；中 2 格、大 4 格、巨大 6 格。
+    /// 小地圖（倍率 100%）是 0＝只拿戰爭目標，跟原本一樣；中 3 格、大 6 格、巨大 10 格（平衡體檢：半徑 4 時中地圖第 100 年最大勢力 13→20%，再放大一點）。
     /// </summary>
-    public const int TempRegionRadius = 4;
+    public const int TempRegionRadius = 6;
 
     /// <summary>第 08-103 章：割讓區的半徑（格）。</summary>
     public static int RegionRadius(int scalePercent) => Math.Max(0, TempRegionRadius * (scalePercent - 100) / 100);
