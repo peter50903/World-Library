@@ -425,7 +425,8 @@ public partial class DemoHexMap
         var view = new Rect2(Vector2.Zero, Size);
         foreach (var label in _labels)
         {
-            var px = Math.Min(label.Size * cellPx, TempLabelMaxPx);
+            var empire = IsEmpireLabel(label); // 第 08-102 章：帝國的名字是金色大字
+            var px = Math.Min(label.Size * cellPx, TempLabelMaxPx * (empire ? TempEmpireLabelScale : 1f));
             if (px < TempLabelMinPx)
                 continue;
             var size = (int)px;
@@ -433,9 +434,9 @@ public partial class DemoHexMap
                 : _mode == Mode.Lineage ? LineageColor((int)label.Group)
                 : _mode == Mode.Culture ? CultureColor((int)label.Group) : FaithColor((int)label.Group);
             // 第 08-41 章：紙地圖的墨色字＋淡淡的紙色暈邊（CK3 遠看的地名），不再用勢力色的亮邊。
-            var ink = new Color(0.17f, 0.11f, 0.08f, 0.88f * fade);
-            var glow = new Color(new Color(0.94f, 0.89f, 0.76f).Lerp(fill, 0.25f), 0.42f * fade);
-            var outline = Math.Max(2, size / 12);
+            var ink = empire ? new Color(TempEmpireText, 0.97f * fade) : new Color(0.17f, 0.11f, 0.08f, 0.88f * fade);
+            var glow = empire ? new Color(TempEmpireOutline, 0.92f * fade) : new Color(new Color(0.94f, 0.89f, 0.76f).Lerp(fill, 0.25f), 0.42f * fade);
+            var outline = empire ? Math.Max(3, size / 8) : Math.Max(2, size / 12);
             for (var i = 0; i < label.Positions.Length; i++)
             {
                 var at = origin + label.Positions[i] * cellPx;
@@ -487,7 +488,12 @@ public partial class DemoHexMap
                 DrawCircle(center, 2.1f, TempPlateFill);
                 continue;
             }
-            DrawMedallion(center, radius, tier, capital, Kingdoms.Contains(site.Id));
+            var empire = capital && Empire == site.Id; // 第 08-102 章：帝國的首都——大一號的徽章、帝冠與帝國旗
+            if (empire)
+                radius *= TempEmpireMedallionScale;
+            DrawMedallion(center, radius, tier, capital, Kingdoms.Contains(site.Id), empire);
+            if (empire)
+                DrawEmpireBanner(center + new Vector2(radius + 5f, radius * 0.7f), radius * 3.1f, PoliticalRealmColor(site.Id));
             _plateHits.Add((new Rect2(center - new Vector2(radius, radius), new Vector2(radius, radius) * 2f).Grow(3f), site.Id));
             if (far)
                 continue;
@@ -511,7 +517,7 @@ public partial class DemoHexMap
     }
 
     /// <summary>聚落徽章：深藍圓底、金邊，中間是層級的圖形（帳篷、房子、塔、城堡）；勢力首都頭上一頂王冠。</summary>
-    private void DrawMedallion(Vector2 c, float r, DemoSettlementTier tier, bool capital, bool kingdom = true)
+    private void DrawMedallion(Vector2 c, float r, DemoSettlementTier tier, bool capital, bool kingdom = true, bool empire = false)
     {
         DrawCircle(c + new Vector2(0f, 1.5f), r + 1.5f, new Color(0f, 0f, 0f, 0.35f));
         DrawCircle(c, r + 1.2f, TempPlateGold);
@@ -546,6 +552,11 @@ public partial class DemoHexMap
         if (!capital)
             return;
         var top = c - new Vector2(0f, r + 2f);
+        if (empire)
+        {
+            DrawEmpireCrown(top, r * 1.05f); // 第 08-102 章：帝冠（閉合的拱頂冠）
+            return;
+        }
         if (!kingdom)
         {
             // 第 08-77 章：不是王國的勢力之首頭上插一面小旗（王冠只給王國，CK3 的頭銜等級一眼分得出）。

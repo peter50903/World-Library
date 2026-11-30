@@ -36,14 +36,42 @@ public partial class DemoHexMap
     public IReadOnlyDictionary<int, string> CultureNames { get; set; } = new Dictionary<int, string>();
     public IReadOnlyDictionary<int, string> FaithNames { get; set; } = new Dictionary<int, string>();
 
-    /// <summary>第 08-98 章：大一統的帝國（頂層聚落；沒有＝null；名字寫「某某帝國」）。</summary>
-    public int? Empire { get; set; }
+    /// <summary>
+    /// 第 08-98 章：大一統的帝國（頂層聚落；沒有＝null；名字寫「某某帝國」）。
+    /// 第 08-102 章：稱帝或帝國崩潰時，勢力名（帝國的金色大字）重新排過。
+    /// </summary>
+    public int? Empire
+    {
+        get => _empire;
+        set
+        {
+            if (_empire == value)
+                return;
+            _empire = value;
+            _paintKey = default;
+        }
+    }
+
+    private int? _empire;
 
     /// <summary>第 08-98 章：勢力的稱號（帝國、王國；其他＝null）。</summary>
     public string? RealmRank(int head) => Empire == head ? "帝國" : Kingdoms.Contains(head) ? "王國" : null;
 
     /// <summary>第 08-24 章：王國的首都（政治地圖的勢力名字寫「某某王國」；ObserverRoot 刷新時注入）。</summary>
-    public IReadOnlySet<int> Kingdoms { get; set; } = new HashSet<int>();
+    public IReadOnlySet<int> Kingdoms
+    {
+        get => _kingdoms;
+        set
+        {
+            // 第 08-102 章：王國成立或滅亡時勢力名（「某某王國」）重新排過。
+            if (_kingdoms.SetEquals(value))
+                return;
+            _kingdoms = value;
+            _paintKey = default;
+        }
+    }
+
+    private IReadOnlySet<int> _kingdoms = new HashSet<int>();
 
     /// <summary>滑鼠提示：這一格的顏色代表什麼（依地圖模式）。</summary>
     public string ColorMeaning(DemoHexCell cell)
