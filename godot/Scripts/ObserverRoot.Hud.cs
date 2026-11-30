@@ -651,12 +651,7 @@ public partial class ObserverRoot
         else if ((tab.Emblem is not null || tab.FaithSymbol is not null || tab.CultureId > 0) && HeraldryHeader(tab) is { } header)
             content = header; // 第 08-16 章：文化紋章與信仰符號
         else
-            content = new Label
-            {
-                Text = string.Join("\n", tab.Lines),
-                AutowrapMode = TextServer.AutowrapMode.WordSmart,
-                SizeFlagsHorizontal = SizeFlags.ExpandFill
-            };
+            content = DetailRows(tab.Lines); // 第 08-89 章：純文字分頁（歷史、人物、家族…）每行配圖示
         if (tab.Links.Count > 0)
         {
             // 第 05-2 章：分頁底下一排連結（家族、父母、發源地…）。

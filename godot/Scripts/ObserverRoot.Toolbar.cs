@@ -442,6 +442,7 @@ public partial class ObserverRoot
         var title = new Label { Text = "世界時代" };
         title.AddThemeFontSizeOverride("font_size", 18);
         _lawsPage.AddChild(title);
+        _lawsPage.AddChild(AgeTimeline()); // 第 08-89 章：時代年表色帶
         _lawsPage.AddChild(new Label { Text = AgeNowText(), AutowrapMode = TextServer.AutowrapMode.WordSmart, SizeFlagsHorizontal = SizeFlags.ExpandFill });
         var row = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         var picker = new OptionButton { FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ExpandFill, TooltipText = "自動輪替或指定一個時代" };
@@ -467,6 +468,55 @@ public partial class ObserverRoot
             SizeFlagsHorizontal = SizeFlags.ExpandFill
         });
         _lawsPage.AddChild(new HSeparator());
+    }
+
+    /// <summary>第 08-89 章：世界法則的圖示（依法則種類）。</summary>
+    private static string LawIcon(string key) => key switch
+    {
+        "wars" => "b11_sym_battle",
+        "monsters" => "ic_stat_33",
+        "disasters" => "ic_stat_31",
+        "beasts" => "ic_stat_28",
+        _ when key.Contains("faith", StringComparison.Ordinal) || key.Contains("relig", StringComparison.Ordinal) => "ic_stat_16",
+        _ when key.Contains("cult", StringComparison.Ordinal) => "ic_stat_15",
+        _ when key.Contains("rebel", StringComparison.Ordinal) || key.Contains("seces", StringComparison.Ordinal) => "ic_stat_13",
+        _ when key.Contains("know", StringComparison.Ordinal) || key.Contains("tech", StringComparison.Ordinal) => "ic_stat_14",
+        _ => "ic_stat_22"
+    };
+
+    /// <summary>
+    /// 第 08-89 章：時代年表色帶——從第 1 年到預定的最後一年，每個時代一段（顏色同頂部列的時代徽章），目前這年畫一條金線；滑鼠移上去看時代與年份。
+    /// </summary>
+    private Control AgeTimeline()
+    {
+        var spans = _world.Ages();
+        var box = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        if (spans.Count == 0)
+            return box;
+        var first = spans[0].FromYear;
+        var last = Math.Max(spans[^1].ToWeek == DemoAges.Forever ? spans[^1].FromYear + 30 : spans[^1].ToYear, first + 1);
+        var now = DemoSettlementHistory.YearOfDay(Math.Max(1, _world.Snapshot().DaysElapsed));
+        var strip = new HBoxContainer { CustomMinimumSize = new Vector2(0, 18), SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        strip.AddThemeConstantOverride("separation", 1);
+        foreach (var span in spans)
+        {
+            var to = span.ToWeek == DemoAges.Forever ? last : Math.Min(span.ToYear, last);
+            var current = span.FromYear <= now && now <= to;
+            var piece = new ColorRect
+            {
+                Color = current ? AgeColor(span.Age).Lightened(0.15f) : AgeColor(span.Age), SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                SizeFlagsStretchRatio = Math.Max(1, to - span.FromYear + 1), MouseFilter = MouseFilterEnum.Pass,
+                TooltipText = $"{DemoAges.Name(span.Age)}：第 {span.FromYear}～{(span.ToWeek == DemoAges.Forever ? "（指定，不再輪替）" : span.ToYear.ToString(System.Globalization.CultureInfo.InvariantCulture))} 年"
+                    + (current ? "（現在）" : "")
+            };
+            strip.AddChild(piece);
+        }
+        box.AddChild(strip);
+        var legend = new Label { Text = $"第 {first} 年 → 第 {now} 年（現在）→ 預定到第 {last} 年", HorizontalAlignment = HorizontalAlignment.Center };
+        legend.AddThemeFontSizeOverride("font_size", 12);
+        legend.AddThemeColorOverride("font_color", new Color(0.40f, 0.32f, 0.22f));
+        box.AddChild(legend);
+        return box;
     }
 
     /// <summary>第 08-6c 章：目前的時代一句（指定的不再輪替；剛改過設定的下次結算照新設定）。</summary>
@@ -496,7 +546,22 @@ public partial class ObserverRoot
         foreach (var (key, name, description, on) in _world.Laws.Entries)
         {
             // 第 08-18i 章（GPT 試玩回饋 14：說明灰得像停用、切換後不確定何時生效）：每條右邊明寫開啟／關閉，切換後同一列寫「下次結算生效」。
+            // 第 08-89 章：每條法則一張卡（圖示、名字、開關、說明；關閉的卡變淡）。
+            var card = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            card.AddThemeStyleboxOverride("panel", ArtAssets.Track(new StyleBoxFlat
+            {
+                BgColor = new Color(0.98f, 0.94f, 0.84f, 0.6f), BorderColor = new Color(0.55f, 0.42f, 0.25f),
+                BorderWidthLeft = 3, BorderWidthRight = 1, BorderWidthTop = 1, BorderWidthBottom = 1,
+                CornerRadiusTopLeft = 4, CornerRadiusTopRight = 4, CornerRadiusBottomLeft = 4, CornerRadiusBottomRight = 4,
+                ContentMarginLeft = 8, ContentMarginRight = 8, ContentMarginTop = 4, ContentMarginBottom = 4
+            }));
+            card.Modulate = on ? Colors.White : new Color(1f, 1f, 1f, 0.65f);
+            var cardBox = new VBoxContainer();
+            card.AddChild(cardBox);
             var row = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            row.AddThemeConstantOverride("separation", 8);
+            if (SmallIcon(LawIcon(key), 24) is { } lawIcon)
+                row.AddChild(lawIcon);
             var box = new CheckBox { Text = name, ButtonPressed = on, FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ExpandFill };
             box.AddThemeFontSizeOverride("font_size", 16);
             var state = new Label { Text = on ? "開啟" : "關閉" };
@@ -507,11 +572,16 @@ public partial class ObserverRoot
                 PlayUi(pressed ? "ui_toggle_on" : "ui_toggle_off");
                 state.Text = (pressed ? "開啟" : "關閉") + "（下次結算生效）";
                 state.AddThemeColorOverride("font_color", pressed ? new Color(0.10f, 0.32f, 0.08f) : new Color(0.52f, 0.10f, 0.06f));
+                card.Modulate = pressed ? Colors.White : new Color(1f, 1f, 1f, 0.65f);
             };
             row.AddChild(box);
             row.AddChild(state);
-            _lawsPage.AddChild(row);
-            _lawsPage.AddChild(new Label { Text = "　" + description, AutowrapMode = TextServer.AutowrapMode.WordSmart, SizeFlagsHorizontal = SizeFlags.ExpandFill });
+            cardBox.AddChild(row);
+            var note = new Label { Text = description, AutowrapMode = TextServer.AutowrapMode.WordSmart, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            note.AddThemeFontSizeOverride("font_size", 13);
+            note.AddThemeColorOverride("font_color", new Color(0.30f, 0.24f, 0.18f));
+            cardBox.AddChild(note);
+            _lawsPage.AddChild(card);
         }
     }
 

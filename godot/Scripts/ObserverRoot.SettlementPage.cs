@@ -226,7 +226,7 @@ public partial class ObserverRoot
         var pages = new List<(string Title, Control Body)>();
         if (WarSection(top) is { } war)
             pages.Add(("戰況", war));
-        pages.Add(("概況", WrapLabel(string.Join("\n", overview.Lines))));
+        pages.Add(("概況", RealmOverview(top, overview.Lines))); // 第 08-89 章：紋章、等級章、數值小籤、圖示列
         pages.Add(("聚落", RealmTable(top)));
         ShowDetailPages(pages, keep);
         _detailTitle.Text = $"{TitledName(capital)}（勢力）";
@@ -253,6 +253,7 @@ public partial class ObserverRoot
                 Walk(vassal, depth + 1);
         }
         Walk(top, 0);
+        var most = rows.Select(r => _world.SettlementPopulation(r.Id)).DefaultIfEmpty(1L).Max();
         var grid = new GridContainer { Columns = 5, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         grid.AddThemeConstantOverride("h_separation", 14);
         grid.AddThemeConstantOverride("v_separation", 2);
@@ -280,12 +281,22 @@ public partial class ObserverRoot
             grid.AddChild(name);
             grid.AddChild(new Label { Text = _hexMap.SettlementScale.TryGetValue(id, out var scale) ? DemoSettlementHistory.TierName(scale.Tier) : "" });
             var people = _world.SettlementPopulation(id);
-            grid.AddChild(new Label { Text = N(people), HorizontalAlignment = HorizontalAlignment.Right });
+            // 第 08-89 章：人口畫長條（比勢力裡最多人的聚落）、存糧前面一個糧食燈號。
+            var peopleCell = new HBoxContainer();
+            peopleCell.AddThemeConstantOverride("separation", 4);
+            peopleCell.AddChild(new MiniBar { Value = people / (float)Math.Max(1L, most), BarColor = new Color(0.45f, 0.33f, 0.18f), CustomMinimumSize = new Vector2(44, 9) });
+            peopleCell.AddChild(new Label { Text = N(people) });
+            grid.AddChild(peopleCell);
             var (weeks, starving) = FoodWeeks(id);
+            var foodCell = new HBoxContainer();
+            foodCell.AddThemeConstantOverride("separation", 4);
+            foodCell.AddChild(new ColorRect { Color = DemoHexMap.FoodStatusColor(_hexMap.FoodStatuses.TryGetValue(id, out var status) ? status : FoodStatus.Unsettled),
+                CustomMinimumSize = new Vector2(10, 10), SizeFlagsVertical = SizeFlags.ShrinkCenter });
             var food = new Label { Text = starving ? "挨餓" : weeks is { } w ? $"{w} 週" : "—" };
             if (starving)
                 food.AddThemeColorOverride("font_color", new Color(0.62f, 0.10f, 0.06f));
-            grid.AddChild(food);
+            foodCell.AddChild(food);
+            grid.AddChild(foodCell);
             var force = _world.CombatForceOf(id);
             var levy = DemoRealms.Army(people);
             grid.AddChild(new Label
