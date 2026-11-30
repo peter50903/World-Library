@@ -626,6 +626,7 @@
 | `src/WorldSimulation.Core/World/Demo/DemoEnvironment.cs` | 8 | 第 12-1 章 C3b 熱浪與野火：年機率、持續週數、來源修正（D12-1）；08-13 燃燒外觀週數；第 08-16 章第 14 節伐木與採礦的門檻、機率、範圍、長回與挖空週數、移除週數、亂數命名空間（D08-16-14） |
 | `godot/Scripts/DemoHexMap.Battles.cs` | 2 | 第 08-18h 章戰鬥動畫：長度 4 秒（行軍佔 55%）、只畫 ⚔ 的格半徑門檻 14、同時最多 8 場；第 08-18j 章死亡每 4 人多倒下一個、兵力條的格半徑門檻 18 |
 | `godot/Scripts/DemoHexMap.Demon.cs` | 1 | 第 08-96 章魔王國的國名顏色、外框、王冠與旗的顏色 |
+| `godot/Scripts/DemoHexMap.Relief.cs` | 1 | 第 08-99a 章山的高度看周圍 2 格內的丘陵 |
 | `godot/Scripts/DemoHexMap.Faith.cs` | 1 | 第 08-54 章分裂出來的信仰每一代色相偏 0.035 圈、明度變 0.16 |
 | `godot/Scripts/DemoHexMap.MonsterFronts.cs` | 1 | 第 08-51 章遠征軍與獸潮的顏色、地盤變化閃多久與一次最多閃幾格 |
 | `godot/Scripts/DemoHexMap.Wars.cs` | 3 | 第 08-18m 章戰爭表現：軍旗 14 像素、比分條寬 52 像素、佔領斜線間距 0.32 格半徑；第 08-46 章軍隊每週移動花 0.9 秒、比分條寬 76 像素；第 08-79 章戰鬥徽章半徑 |

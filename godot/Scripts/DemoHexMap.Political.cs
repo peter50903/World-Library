@@ -161,6 +161,19 @@ public partial class DemoHexMap
             _politicalMaterial.SetShaderParameter("tex_water", water);
             _politicalMaterial.SetShaderParameter("tex_ready", 1f);
         }
+        // 第 08-99a 章（地形第 2 步）：岩地、山岩、雪、沙四張都讀得到才換掉程式的土褐丘陵與沙色。
+        var rock = MipTexture(ArtAssets.MapRock);
+        var mountain = MipTexture(ArtAssets.MapMountain);
+        var snow = MipTexture(ArtAssets.MapSnow);
+        var sand = MipTexture(ArtAssets.MapSand);
+        if (rock is not null && mountain is not null && snow is not null && sand is not null)
+        {
+            _politicalMaterial.SetShaderParameter("tex_rock", rock);
+            _politicalMaterial.SetShaderParameter("tex_mountain", mountain);
+            _politicalMaterial.SetShaderParameter("tex_snow", snow);
+            _politicalMaterial.SetShaderParameter("tex_sand", sand);
+            _politicalMaterial.SetShaderParameter("rock_ready", 1f);
+        }
     }
 
     /// <summary>第 08-59 章：讀貼圖並產生縮小版（mipmap）——遠一點看時取平均色，不會閃爍、出現摩爾紋。</summary>
@@ -328,6 +341,7 @@ public partial class DemoHexMap
         _politicalMaterial!.SetShaderParameter("land", _landTexture);
         _rivers = null; // 換世界時河流重算
         BuildRiverField(); // 第 08-83 章：河流畫進地面（換世界才重烘）
+        BuildRelief(); // 第 08-99a 章：山的高度圖（換世界才重算）
     }
 
     /// <summary>【TEMP】第 08-41 章：到海岸的距離算到幾格為止（再遠都當最深的海、最內陸）。</summary>
