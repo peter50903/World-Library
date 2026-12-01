@@ -115,6 +115,9 @@ public sealed class BalanceTracker
         public long Population, Births, MonsterDeaths, WarDeaths, Slain, Largest, Tax, Trade;
         public int Living, Ruins, Rebuilt, Swarms, Overruns, Cleared, Lairs, Monsters, Towns, Cities, Capitals, Kingdoms;
         public int Wars, Conquests, HolyWars, Faiths, HolySites, HolySwaps; // 第 08-93 章
+        public int Freed, Lapsed; // 第 08-104 章：脫離上級獨立（叛亂、請願、上級沒落）的次數，其中上級沒落的
+        public int Vassals, Disloyal; // 第 08-104 章：下級幾個、其中忠誠度是負的幾個
+        public string Grievances = ""; // 第 08-104 章：不忠的下級最常見的扣分因素（前 4 項：幾個下級有）
         public int DemonRose, DemonFell, DemonOccupied; // 第 08-96 章
         public int Lead, Empires, EmpireFalls, Submitted; // 第 08-98 章：最大勢力的國土 %、稱帝、帝國崩潰、天下歸心的歸附
         public string Crown = "", CityFacilities = "";
@@ -162,6 +165,11 @@ public sealed class BalanceTracker
                         break;
                     case DemoSettlementEventKind.Conquered:
                         _current.Conquests++;
+                        break;
+                    case DemoSettlementEventKind.Independence: // 第 08-104 章：大勢力為什麼長不大
+                        _current.Freed++;
+                        if (e.Cause.Contains("自然獨立", StringComparison.Ordinal))
+                            _current.Lapsed++;
                         break;
                     case DemoSettlementEventKind.DemonRealmRose: // 第 08-96 章
                         _current.DemonRose++;
@@ -214,6 +222,15 @@ public sealed class BalanceTracker
         _current.Age = DemoAges.Name(world.Age)[0];
         var lands = world.RealmLands(); // 第 08-98 章：最大勢力佔全世界土地幾 %
         _current.Lead = DemoUnification.Hegemon(lands) is { } top ? DemoUnification.SharePercent(lands, top) : 0;
+        // 第 08-104 章：下級的忠誠度——幾個是負的、它們最常見的扣分因素（大勢力為什麼一邊擴張一邊有人獨立）。
+        var loyalty = living.Select(s => world.LoyaltyFactors(s.Id)).Where(f => f.Count > 0).ToList();
+        var disloyal = loyalty.Where(f => f.Sum(x => x.Value) < 0).ToList();
+        _current.Vassals = loyalty.Count;
+        _current.Disloyal = disloyal.Count;
+        static string Kind(string text) => new string(text.Where(c => !char.IsDigit(c) && c != ' ').ToArray());
+        _current.Grievances = string.Join(',', disloyal.SelectMany(f => f.Where(x => x.Value < 0).Select(x => Kind(x.Text)).Distinct())
+            .GroupBy(k => k).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal).Take(4)
+            .Select(g => string.Create(CultureInfo.InvariantCulture, $"{g.Key}{g.Count()}")));
         var faiths = world.Culture.Faith.Faiths.Where(f => f.ExtinctWeek == 0).ToList(); // 第 08-93 章
         _current.Faiths = faiths.Count;
         _current.HolySites = faiths.Select(f => f.HolySite).Distinct().Count();
@@ -246,6 +263,9 @@ public sealed class BalanceTracker
             Row("殺光", s => s.Cleared.ToString(CultureInfo.InvariantCulture)),
             Row("巢/怪", s => string.Create(CultureInfo.InvariantCulture, $"{s.Lairs}/{s.Monsters}")),
             Row("戰/征/聖戰", s => string.Create(CultureInfo.InvariantCulture, $"{s.Wars}/{s.Conquests}/{s.HolyWars}")), // 第 08-93 章
+            Row("獨立/沒落", s => string.Create(CultureInfo.InvariantCulture, $"{s.Freed}/{s.Lapsed}")), // 第 08-104 章
+            Row("下級/不忠", s => string.Create(CultureInfo.InvariantCulture, $"{s.Vassals}/{s.Disloyal}")), // 第 08-104 章
+            $"不忠原因（第 {_steps.Count * 10} 年）{(_steps.Count == 0 ? "" : _steps[^1].Grievances)}",
             Row("信仰/聖地/易手", s => string.Create(CultureInfo.InvariantCulture, $"{s.Faiths}/{s.HolySites}/{s.HolySwaps}")),
             Row("魔王/滅/佔", s => string.Create(CultureInfo.InvariantCulture, $"{s.DemonRose}/{s.DemonFell}/{s.DemonOccupied}")), // 第 08-96 章
             Row("最大%/歸附/稱帝/崩", s => string.Create(CultureInfo.InvariantCulture, $"{s.Lead}/{s.Submitted}/{s.Empires}/{s.EmpireFalls}")), // 第 08-98 章
