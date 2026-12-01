@@ -792,6 +792,14 @@ public sealed partial class DemoObserverWorld
         => _demography is null ? Array.Empty<string>()
             : DemoRealms.LoyaltyLines(settlementId, CommittedWeeks, Realms(), RealmContext(_sites, id => _population.GetValueOrDefault(id), _culture));
 
+    /// <summary>第 08-104 章：下級對直屬上級的忠誠度各項因素（沒有上級回傳空；平衡體檢統計「為什麼不忠」用）。</summary>
+    public IReadOnlyList<DemoLoyaltyFactor> LoyaltyFactors(int settlementId)
+    {
+        if (_demography is null || !Realms().Liege.TryGetValue(settlementId, out var liege))
+            return Array.Empty<DemoLoyaltyFactor>();
+        return DemoRealms.Loyalty(settlementId, liege, CommittedWeeks, Realms(), RealmContext(_sites, id => _population.GetValueOrDefault(id), _culture));
+    }
+
     private DemoRealms.Fold _realmFold = new();
     private object? _realmFoldEarlier;
     private int _realmFoldWeek = int.MinValue;
