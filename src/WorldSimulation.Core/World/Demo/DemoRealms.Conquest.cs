@@ -64,6 +64,27 @@ public static partial class DemoRealms
     /// </summary>
     public const int TempRegionRadius = 6;
 
+    /// <summary>
+    /// 第 08-105 章（使用者 2026-12-01 同意：新領地交給附近的城鎮管）：新領地的管轄者——勝方勢力裡層級比它高（城鎮以上）、
+    /// 離它最近的聚落（同距離編號小的；CK3 國王把新領地封給附近的公爵）；都沒有就是勝方自己（國王）。
+    /// </summary>
+    public static int Grantee(int settlement, int winner, IReadOnlyDictionary<int, int> lieges, IEnumerable<DemoSettlement> settlements,
+        Func<int, bool> alive, Func<int, DemoSettlementTier> tier)
+    {
+        ArgumentNullException.ThrowIfNull(lieges);
+        ArgumentNullException.ThrowIfNull(settlements);
+        ArgumentNullException.ThrowIfNull(alive);
+        ArgumentNullException.ThrowIfNull(tier);
+        var all = settlements.ToList();
+        if (all.FirstOrDefault(s => s.Id == settlement) is not { } at)
+            return winner;
+        var here = new DemoCellRef(at.Column, at.Row);
+        var mine = tier(settlement);
+        return all.Where(s => s.Id != settlement && alive(s.Id) && tier(s.Id) >= DemoSettlementTier.Town && tier(s.Id) > mine && Top(s.Id, lieges) == winner)
+            .OrderBy(s => DemoHexWorld.Distance(here, new DemoCellRef(s.Column, s.Row))).ThenBy(s => s.Id)
+            .Select(s => (int?)s.Id).FirstOrDefault() ?? winner;
+    }
+
     /// <summary>第 08-103 章：割讓區的半徑（格）。</summary>
     public static int RegionRadius(int scalePercent) => Math.Max(0, TempRegionRadius * (scalePercent - 100) / 100);
 
@@ -349,13 +370,23 @@ public static partial class DemoRealms
         var fighting = new HashSet<int>();
         var regionRadius = RegionRadius(DemoTerritory.MapScalePercent(ctx.Map)); // 第 08-103 章：大地圖一場戰爭打下一片
         // 第 08-103 章：戰爭目標周圍守方的聚落一併割讓（各記一筆「征服」，原本的勢力之後可以收復）。
-        void Cede(int target, int defender, int winner)
+        IReadOnlyList<int> RegionOf(int target, int defender)
+            => Region(target, defender, regionRadius, ctx.Sites.Settlements, lieges, alive).Where(id => !busy.Contains(id)).ToList();
+        // 第 08-105 章：新領地交給勝方附近層級較高的城鎮管轄（不再都直接掛在國王底下：直屬太多、離得太遠，下級都不忠）。
+        void Grant(int id, int winner)
         {
-            foreach (var id in Region(target, defender, regionRadius, ctx.Sites.Settlements, lieges, alive).Where(id => !busy.Contains(id)))
+            var lord = Grantee(id, winner, lieges, ctx.Sites.Settlements, alive, ctx.Tier);
+            if (lord != winner)
+                add(id, DemoSettlementEventKind.VassalJoined, lord, $"{name(winner)}把{name(id)}交給{name(lord)}管轄");
+            lieges[id] = lord;
+            busy.Add(id);
+        }
+        void Cede(int target, int winner, IReadOnlyList<int> region)
+        {
+            foreach (var id in region)
             {
                 add(id, DemoSettlementEventKind.Conquered, winner, $"{name(id)}隨{name(target)}一併割讓給{name(winner)}");
-                lieges[id] = winner;
-                busy.Add(id);
+                Grant(id, winner);
             }
         }
         foreach (var w in fold.Wars.Values.OrderBy(x => x.AttackerId))
@@ -371,14 +402,13 @@ public static partial class DemoRealms
                 End($"{name(w.TargetId)}的局勢已變，{name(w.AttackerId)}收兵");
             else if ((warScore >= TempWinScore || week >= w.EndWeek && warScore >= TempTermsScore) && Top(w.AttackerId, lieges) != w.TargetId)
             {
-                var ceded = Region(w.TargetId, w.DefenderId, regionRadius, ctx.Sites.Settlements, lieges, alive).Count(id => !busy.Contains(id));
-                var what = w.WholeRealm ? $"{name(w.TargetId)}與它的整個勢力" : ceded > 0 ? $"{name(w.TargetId)}與周圍 {ceded} 處聚落" : name(w.TargetId);
+                var region = RegionOf(w.TargetId, w.DefenderId); // 第 08-103 章（目標改隸之前算，周圍的聚落還屬於守方）
+                var what = w.WholeRealm ? $"{name(w.TargetId)}與它的整個勢力" : region.Count > 0 ? $"{name(w.TargetId)}與周圍 {region.Count} 處聚落" : name(w.TargetId);
                 add(w.TargetId, DemoSettlementEventKind.Conquered, w.AttackerId, warScore >= TempWinScore
                     ? $"{name(w.AttackerId)}征服了{what}{score}"
                     : $"{name(w.DefenderId)}戰事不利，與{name(w.AttackerId)}議和，割讓{what}{score}");
-                Cede(w.TargetId, w.DefenderId, w.AttackerId); // 第 08-103 章（目標改隸之前算，周圍的聚落還屬於守方）
-                lieges[w.TargetId] = w.AttackerId;
-                busy.Add(w.TargetId);
+                Grant(w.TargetId, w.AttackerId); // 第 08-105 章
+                Cede(w.TargetId, w.AttackerId, region); // 周圍的聚落可以交給剛打下的目標管
             }
             else if (fought >= TempWarMinWeeks && warScore <= TempLoseScore)
                 End($"{name(w.AttackerId)}的大軍在{name(w.TargetId)}城下敗退{score}");
@@ -500,9 +530,9 @@ public static partial class DemoRealms
                 add(target, DemoSettlementEventKind.Conquered, king, target == defender
                     ? $"{name(king)}兵臨城下（兵力 {attack} 對 {army}），{name(target)}不戰而降，歸入{name(king)}"
                     : $"{name(king)}兵臨城下（兵力 {attack} 對 {army}），{name(target)}背離{name(defender)}，歸入{name(king)}");
-                Cede(target, defender, king); // 第 08-103 章
-                lieges[target] = king;
-                busy.Add(target);
+                var region = RegionOf(target, defender); // 第 08-103 章
+                Grant(target, king); // 第 08-105 章
+                Cede(target, king, region);
                 busy.Add(king);
                 continue;
             }
