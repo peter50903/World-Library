@@ -115,6 +115,7 @@ public sealed class BalanceTracker
         public long Population, Births, MonsterDeaths, WarDeaths, Slain, Largest, Tax, Trade;
         public int Living, Ruins, Rebuilt, Swarms, Overruns, Cleared, Lairs, Monsters, Towns, Cities, Capitals, Kingdoms;
         public int Wars, Conquests, HolyWars, Faiths, HolySites, HolySwaps; // 第 08-93 章
+        public int Freed, Lapsed; // 第 08-104 章：脫離上級獨立（叛亂、請願、上級沒落）的次數，其中上級沒落的
         public int DemonRose, DemonFell, DemonOccupied; // 第 08-96 章
         public int Lead, Empires, EmpireFalls, Submitted, Awed; // 第 08-98 章：最大勢力的國土 %、稱帝、帝國崩潰、天下歸心的歸附；第 08-104 章：小國臣服
         public string Crown = "", CityFacilities = "";
@@ -162,6 +163,11 @@ public sealed class BalanceTracker
                         break;
                     case DemoSettlementEventKind.Conquered:
                         _current.Conquests++;
+                        break;
+                    case DemoSettlementEventKind.Independence: // 第 08-104 章：大勢力為什麼長不大
+                        _current.Freed++;
+                        if (e.Cause.Contains("自然獨立", StringComparison.Ordinal))
+                            _current.Lapsed++;
                         break;
                     case DemoSettlementEventKind.DemonRealmRose: // 第 08-96 章
                         _current.DemonRose++;
@@ -249,6 +255,7 @@ public sealed class BalanceTracker
             Row("殺光", s => s.Cleared.ToString(CultureInfo.InvariantCulture)),
             Row("巢/怪", s => string.Create(CultureInfo.InvariantCulture, $"{s.Lairs}/{s.Monsters}")),
             Row("戰/征/聖戰", s => string.Create(CultureInfo.InvariantCulture, $"{s.Wars}/{s.Conquests}/{s.HolyWars}")), // 第 08-93 章
+            Row("獨立/沒落", s => string.Create(CultureInfo.InvariantCulture, $"{s.Freed}/{s.Lapsed}")), // 第 08-104 章
             Row("信仰/聖地/易手", s => string.Create(CultureInfo.InvariantCulture, $"{s.Faiths}/{s.HolySites}/{s.HolySwaps}")),
             Row("魔王/滅/佔", s => string.Create(CultureInfo.InvariantCulture, $"{s.DemonRose}/{s.DemonFell}/{s.DemonOccupied}")), // 第 08-96 章
             Row("最大%/歸附/臣服/稱帝/崩", s => string.Create(CultureInfo.InvariantCulture, $"{s.Lead}/{s.Submitted}/{s.Awed}/{s.Empires}/{s.EmpireFalls}")), // 第 08-98 章；第 08-104 章：臣服
