@@ -245,8 +245,9 @@ public static partial class DemoRealms
         if (v is not null && l is not null)
         {
             var d = DemoHexWorld.Distance(new DemoCellRef(v.Column, v.Row), new DemoCellRef(l.Column, l.Row));
-            if (d > 2)
-                factors.Add(new($"離上級 {d} 格", -3 * (d - 2)));
+            var far = d * 100 / DemoTerritory.MapScalePercent(ctx.Map); // 【實驗】大地圖的距離照地圖倍率折算
+            if (far > 2)
+                factors.Add(new($"離上級 {d} 格", -3 * (far - 2)));
         }
         if (ctx.Culture(vassal) is { } c1 && ctx.Culture(liege) is { } c2 && c1 != c2)
             factors.Add(new("文化不同", -30));
