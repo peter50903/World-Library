@@ -23,7 +23,7 @@ jobs:
   dotnet:
     name: .NET 8 SDK and build verification
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 110
     env:
       FULL: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'long-run') }}
     steps:
@@ -292,10 +292,10 @@ jobs:
           # 第 08-93 章：改跑玩家的地圖大小（小 48×32、中 72×48、大 100×68；舊的小、中只剩測試用）。四個程序並行（執行器 4 核）：
           # 小地圖 6 個種子一百年、中地圖 1 個種子一百年、大地圖 1 個種子六十年（一百年超過時限）。每行一個種子，每欄是每 10 年的數字。
           # 第 08-96、08-98 章：小地圖第二組（4,5,42）指定第 61～90 年是某個時代（看那個時代的效果；第一組是平常的輪替）。正在調的時代放這裡。
-          run() { timeout 1500 dotnet run --project src/WorldSimulation.ObserverCli --configuration Release --no-build -- --balance --seeds "$2" --years "$4" --map "$1" ${5:+--age "$5"} > "/tmp/balance-$1-$3.txt" 2>&1 || echo "（未完成）" >> "/tmp/balance-$1-$3.txt"; }
-          run wide 1,2,3 a 100 & run wide 4,5,42 b 100 conquest:60-90 & run large 1 a 100 & run vast 1 a 60 & wait
+          run() { timeout 5400 dotnet run --project src/WorldSimulation.ObserverCli --configuration Release --no-build -- --balance --seeds "$2" --years "$4" --map "$1" ${5:+--age "$5"} > "/tmp/balance-$1-$3.txt" 2>&1 || echo "（未完成）" >> "/tmp/balance-$1-$3.txt"; }
+          run vast 1 a 100 & run vast 2 c 100 & run large 2,3 c 100 & wait # 【實驗，不合併】第 08-103 章：大地圖一百年
           # 第 08-96 章：每個種子一則（一則太長會被丟掉；這一步最多 8 則）。
-          for f in /tmp/balance-wide-a.txt /tmp/balance-wide-b.txt /tmp/balance-large-a.txt /tmp/balance-vast-a.txt; do
+          for f in /tmp/balance-vast-a.txt /tmp/balance-vast-c.txt /tmp/balance-large-c.txt; do
             while IFS= read -r line; do
               [ -n "$line" ] || continue
               echo "::notice title=人類與怪物消長 $(basename "$f" .txt)::$(printf '%s' "$line" | sed 's/%/%25/g;s/\r/%0D/g' | cut -c1-3900)"
