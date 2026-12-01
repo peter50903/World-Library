@@ -116,7 +116,7 @@ public sealed class BalanceTracker
         public int Living, Ruins, Rebuilt, Swarms, Overruns, Cleared, Lairs, Monsters, Towns, Cities, Capitals, Kingdoms;
         public int Wars, Conquests, HolyWars, Faiths, HolySites, HolySwaps; // 第 08-93 章
         public int DemonRose, DemonFell, DemonOccupied; // 第 08-96 章
-        public int Lead, Empires, EmpireFalls, Submitted; // 第 08-98 章：最大勢力的國土 %、稱帝、帝國崩潰、天下歸心的歸附
+        public int Lead, Empires, EmpireFalls, Submitted, Awed; // 第 08-98 章：最大勢力的國土 %、稱帝、帝國崩潰、天下歸心的歸附；第 08-104 章：小國臣服
         public string Crown = "", CityFacilities = "";
         public char Age;
     }
@@ -180,6 +180,9 @@ public sealed class BalanceTracker
                         break;
                     case DemoSettlementEventKind.VassalJoined when e.Cause.Contains("歸附霸主", StringComparison.Ordinal) || e.Cause.Contains("天下歸一", StringComparison.Ordinal):
                         _current.Submitted++;
+                        break;
+                    case DemoSettlementEventKind.VassalJoined when e.Cause.Contains("兵威", StringComparison.Ordinal): // 第 08-104 章
+                        _current.Awed++;
                         break;
                     case DemoSettlementEventKind.FaithConverted when e.Cause.StartsWith("聖地易手", StringComparison.Ordinal):
                         _current.HolySwaps++;
@@ -248,7 +251,7 @@ public sealed class BalanceTracker
             Row("戰/征/聖戰", s => string.Create(CultureInfo.InvariantCulture, $"{s.Wars}/{s.Conquests}/{s.HolyWars}")), // 第 08-93 章
             Row("信仰/聖地/易手", s => string.Create(CultureInfo.InvariantCulture, $"{s.Faiths}/{s.HolySites}/{s.HolySwaps}")),
             Row("魔王/滅/佔", s => string.Create(CultureInfo.InvariantCulture, $"{s.DemonRose}/{s.DemonFell}/{s.DemonOccupied}")), // 第 08-96 章
-            Row("最大%/歸附/稱帝/崩", s => string.Create(CultureInfo.InvariantCulture, $"{s.Lead}/{s.Submitted}/{s.Empires}/{s.EmpireFalls}")), // 第 08-98 章
+            Row("最大%/歸附/臣服/稱帝/崩", s => string.Create(CultureInfo.InvariantCulture, $"{s.Lead}/{s.Submitted}/{s.Awed}/{s.Empires}/{s.EmpireFalls}")), // 第 08-98 章；第 08-104 章：臣服
             Row("時代", s => s.Age.ToString()) // 第 08-97 章：紀元拿掉了
         });
         return text.ToString();

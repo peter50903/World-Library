@@ -95,7 +95,8 @@ public sealed record DemoRealmContext(
 public static partial class DemoRealms
 {
     /// <summary>【TEMP】不滿累積幾週後行動；請願幾週；戰爭至少、最多幾週；失敗後幾週內不再加入派系；剛歸附算幾週。</summary>
-    public const int TempDiscontentWeeks = 26, TempPeacefulWeeks = 26, TempWarMinWeeks = 8, TempWarMaxWeeks = 52, TempTruceWeeks = 260, TempNewVassalWeeks = 52, TempIndependenceWeeks = 1040;
+    public const int TempDiscontentWeeks = 26, TempPeacefulWeeks = 26, TempWarMinWeeks = 8, TempWarMaxWeeks = 52, TempTruceWeeks = 260, TempNewVassalWeeks = 52, TempIndependenceWeeks = 1040,
+        TempNewVassalLoyalty = 15; // 剛歸附的效忠度加成（第 08-104 章：小國臣服前先算進去）
 
     /// <summary>【TEMP】派系兵力達上級方幾 % 下通牒、幾 % 上級接受；請願的讓步機率與文化不同的加成；戰爭分出勝負的死亡比。</summary>
     public const int TempUltimatumPercent = 80, TempAcceptPercent = 150, TempPeacefulWinPercent = 35, TempCultureBonusPercent = 20, TempWarScorePercent = 150;
@@ -267,7 +268,7 @@ public static partial class DemoRealms
         if (ctx.Tier(vassal) >= ctx.Tier(liege))
             factors.Add(new("層級不輸上級", -20));
         if (fold.JoinedWeek(vassal) is { } joined && week - joined < TempNewVassalWeeks)
-            factors.Add(new("剛歸附", 15));
+            factors.Add(new("剛歸附", TempNewVassalLoyalty));
         if (fold.Calm(vassal, week))
             factors.Add(new("剛被鎮壓", 25));
         var direct = fold.Liege.Count(kv => kv.Value == liege);
@@ -530,6 +531,9 @@ public static partial class DemoRealms
 
         // ④ 第 08-19e 章：征服戰爭的結束與宣戰（只在征服時代宣戰；進行中的照常打完）。
         AdvanceConquest(week, fold, ctx, lieges, busy, Alive, Name, Add, rng, (conquestEra || cityWars) && wars); // 第 08-19i 章：城市不必等王國成立就能出兵
+
+        // 第 08-104 章：大地圖的小國主動臣服強大的王國（打仗、內亂中的不臣服）。
+        AdvanceSubmission(week, fold, ctx, lieges, busy, Alive, Name, Add, rng);
 
         // ⑤ 第 08-19f 章：王國的國王換人（王座所在聚落本週新任村長）就記繼位。
         AdvanceSuccession(week, fold, ctx, lieges, busy, Alive, Name, Add, conquestEra);

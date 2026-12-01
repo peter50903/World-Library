@@ -64,6 +64,70 @@ public static partial class DemoRealms
     /// </summary>
     public const int TempRegionRadius = 6;
 
+    /// <summary>
+    /// 【TEMP】第 08-104 章（使用者 2026-12-01：照推薦的做——小國主動臣服）：王國的兵力至少是小國的幾倍；
+    /// 每次檢查（每 13 週）臣服的機率：地圖倍率每多 100% 加幾 %（小地圖 0＝沒有，跟原本一樣）；最遠幾格（照地圖倍率放大）。
+    /// </summary>
+    public const int TempSubmitArmyTimes = 5, TempSubmitChancePercent = 10, TempSubmitReach = 10;
+
+    /// <summary>第 08-104 章：小國每次檢查主動臣服的機率（%）：小地圖 0、中 5、大 11、巨大 17。</summary>
+    public static int SubmitChance(int scalePercent) => Math.Max(0, TempSubmitChancePercent * (scalePercent - 100) / 100);
+
+    /// <summary>
+    /// 第 08-104 章：小國要臣服的對象——兵力至少 <see cref="TempSubmitArmyTimes"/> 倍的王國（頂層、城市以上）裡，
+    /// 離小國最近、層級比小國高、而且小國歸附後（含「剛歸附」+15）效忠度不是負的那個聚落（王國的首都或它的下級）。沒有＝null。
+    /// </summary>
+    public static int? SubmitTo(int small, int week, Fold fold, DemoRealmContext ctx, IReadOnlyDictionary<int, int> lieges,
+        IReadOnlyList<int> living, IReadOnlyDictionary<int, long> armies, int reach)
+    {
+        ArgumentNullException.ThrowIfNull(fold);
+        ArgumentNullException.ThrowIfNull(ctx);
+        var byId = ctx.Sites.Settlements.ToDictionary(s => s.Id);
+        if (!byId.TryGetValue(small, out var at))
+            return null;
+        var here = new DemoCellRef(at.Column, at.Row);
+        var mine = armies.GetValueOrDefault(small);
+        var tier = ctx.Tier(small);
+        return living.Where(m => m != small && Top(m, lieges) is var king && king != small && armies.ContainsKey(king)
+                && ctx.Tier(king) >= TempKingdomTier && armies[king] >= Math.Max(1, mine) * TempSubmitArmyTimes
+                && ctx.Tier(m) > tier && !fold.FreedFrom(small, m, week) && !fold.FreedFrom(small, king, week))
+            .Select(m => (Lord: m, Distance: DemoHexWorld.Distance(here, new DemoCellRef(byId[m].Column, byId[m].Row))))
+            .Where(x => x.Distance <= reach)
+            .OrderBy(x => x.Distance).ThenBy(x => x.Lord)
+            .Where(x => LoyaltyValue(small, x.Lord, week, fold, ctx) + TempNewVassalLoyalty >= 0)
+            .Select(x => (int?)x.Lord).FirstOrDefault();
+    }
+
+    /// <summary>第 08-104 章：⑤ 小國主動臣服（大地圖才有；打仗、內亂中的不臣服）。</summary>
+    private static void AdvanceSubmission(int week, Fold fold, DemoRealmContext ctx, Dictionary<int, int> lieges, HashSet<int> busy,
+        Func<int, bool> alive, Func<int, string> name, Action<int, DemoSettlementEventKind, long, string> add, RngRegistry rng)
+    {
+        var scale = DemoTerritory.MapScalePercent(ctx.Map);
+        var chance = SubmitChance(scale);
+        if (chance <= 0)
+            return;
+        var living = ctx.Sites.Settlements.Where(s => alive(s.Id)).Select(s => s.Id).OrderBy(x => x).ToList();
+        var heads = living.Where(id => !lieges.ContainsKey(id)).ToList();
+        var armies = heads.ToDictionary(h => h, h => RealmArmy(h, lieges, living, ctx.Residents));
+        var atWar = fold.Wars.Values.SelectMany(w => new[] { w.AttackerId, w.DefenderId }).ToHashSet();
+        foreach (var small in heads.Where(h => week % TempConquestCheckWeeks == (h + 6) % TempConquestCheckWeeks))
+        {
+            if (busy.Contains(small) || atWar.Contains(small) || ctx.Tier(small) >= TempKingdomTier
+                || fold.Struggles.Values.Any(s => s.LiegeId == small || s.VassalId == small))
+                continue;
+            if ((int)(Draw(rng, week, small, 6) % 100UL) >= chance)
+                continue;
+            if (SubmitTo(small, week, fold, ctx, lieges, living, armies, TempSubmitReach * scale / 100) is not { } lord || busy.Contains(lord))
+                continue;
+            var king = Top(lord, lieges);
+            add(small, DemoSettlementEventKind.VassalJoined, lord, lord == king
+                ? $"{name(small)}畏懼{name(king)}的兵威（兵力 {armies[king]} 對 {armies[small]}），主動稱臣"
+                : $"{name(small)}畏懼{name(king)}的兵威（兵力 {armies[king]} 對 {armies[small]}），主動歸附它的{name(lord)}");
+            lieges[small] = lord;
+            busy.Add(small);
+        }
+    }
+
     /// <summary>第 08-103 章：割讓區的半徑（格）。</summary>
     public static int RegionRadius(int scalePercent) => Math.Max(0, TempRegionRadius * (scalePercent - 100) / 100);
 
