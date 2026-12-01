@@ -637,7 +637,7 @@
 | `godot/Scripts/ObserverRoot.PerfSmoke.cs` | 1 | 第 09-1 章效能量測的年數（5）與種子（7） |
 | `godot/Scripts/ObserverRoot.PoliticalMap.cs` | 2 | 第 08-21 章政治地圖截圖的種子與年數（D9）；第 08-59 章截圖縮圖 WebP 品質 0.8 |
 | `godot/Scripts/ObserverRoot.Saga.cs` | 2 | 第 08-21 章史書分頁的要事關鍵字（王國、征服、英雄、傳說…以◆標出；D9）；第 08-58 章史書配色（深色墨水） |
-| `godot/Scripts/DemoHexMap.Political.cs` | 6 | 第 08-21 章省份重算間隔、填色濃度、勢力色票、獨立小聚落混羊皮紙色（D9）；第 12-2j 章世界時代的氛圍（黑暗時代夜色與四角壓暗、烈日偏暖、霜雪偏冷、混沌偏紅、奇蹟微光）；第 08-41 章到海岸的距離算到 16 格 |
+| `godot/Scripts/DemoHexMap.Political.cs` | 7 | 第 08-21 章省份重算間隔、填色濃度、勢力色票、獨立小聚落混羊皮紙色（D9）；第 12-2j 章世界時代的氛圍（黑暗時代夜色與四角壓暗、烈日偏暖、霜雪偏冷、混沌偏紅、奇蹟微光）；第 08-41 章到海岸的距離算到 16 格；第 08-103a 章戰爭目標（含一併割讓的聚落）淡斜紋濃度 |
 | `godot/Scripts/DemoHexMap.Ports.cs` | 2 | 第 08-67 章船的高度 26 像素、航線上的船走完一趟 9 秒；第 08-99 章船的素材上小旗的位置 |
 | `godot/Scripts/DemoHexMap.PoliticalOverlays.cs` | 7 | 第 08-21 章政治地圖三層分界、勢力名字級（D9）；第 08-23 章商路（中距離以上、流動的金色虛線）；第 08-56 章河流切圓次數；第 08-65 章河流源頭寬度 0.22、上游 40 格到最寬、河口張開 1.7 倍、蜿蜒 0.2 格（波長 1.6 格）；第 08-78 章地下城名牌底色；第 08-83 章河流距離場解析度與範圍 |
 | `src/WorldSimulation.Core/World/Demo/DemoProvinceMap.cs` | 4 | 第 08-21 章省份往外長的代價與最遠距離（D9） |

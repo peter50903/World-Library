@@ -200,6 +200,9 @@ public partial class DemoHexMap
     /// <summary>第 08-59 章：地面材質都讀到了沒（冒煙測試用）。</summary>
     public bool GroundTexturesReady => _politicalMaterial?.GetShaderParameter("tex_ready").AsSingle() > 0.5f;
 
+    /// <summary>【TEMP】第 08-103a 章：打贏時一併割讓的省份的斜紋濃度（0～255；佔領是 255）。</summary>
+    private const byte TempWarGoalStripeAlpha = 140;
+
     /// <summary>戰爭中被圍攻的省份塗攻方顏色的斜紋（CK3 的佔領斜紋；戰線或省份變了才重建）。</summary>
     private void EnsureOccupation()
     {
@@ -208,7 +211,7 @@ public partial class DemoHexMap
             return;
         _occupyKey = key;
         var bytes = new byte[256 * 256 * 4];
-        void Stripe(int settlement, Color color)
+        void Stripe(int settlement, Color color, byte alpha = 255)
         {
             if (!_provinceIndex.TryGetValue(settlement, out var index))
                 return;
@@ -216,11 +219,19 @@ public partial class DemoHexMap
             bytes[at] = (byte)Mathf.Clamp(color.R * 255f, 0f, 255f);
             bytes[at + 1] = (byte)Mathf.Clamp(color.G * 255f, 0f, 255f);
             bytes[at + 2] = (byte)Mathf.Clamp(color.B * 255f, 0f, 255f);
-            bytes[at + 3] = 255;
+            bytes[at + 3] = alpha;
         }
         // 第 08-54 章：信仰模式改畫「跟統治者信的不一樣」的條紋（CK3），不畫佔領。
         foreach (var (settlement, color) in FaithStripes())
             Stripe(settlement, color);
+        // 第 08-103a 章：征服戰爭的戰爭目標與打贏時一併割讓的聚落先畫淡斜紋（佔領的深斜紋接著畫，蓋在上面）。
+        foreach (var front in _mode == Mode.Faith ? Array.Empty<WarFront>() : WarFronts)
+        {
+            if (front.Score is not null)
+                Stripe(front.TargetSettlement, FrontColor(front, true), TempWarGoalStripeAlpha);
+            foreach (var ceded in front.Region)
+                Stripe(ceded, FrontColor(front, true), TempWarGoalStripeAlpha);
+        }
         foreach (var front in _mode == Mode.Faith ? Array.Empty<WarFront>() : WarFronts)
         {
             // 第 08-22a 章：攻陷之後才畫佔領斜紋（圍城中只有行軍路線與軍旗）；獨立戰爭、內戰照舊整場都畫。
