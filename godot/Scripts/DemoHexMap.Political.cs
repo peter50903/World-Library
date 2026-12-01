@@ -201,7 +201,7 @@ public partial class DemoHexMap
     public bool GroundTexturesReady => _politicalMaterial?.GetShaderParameter("tex_ready").AsSingle() > 0.5f;
 
     /// <summary>【TEMP】第 08-103a 章：打贏時一併割讓的省份的斜紋濃度（0～255；佔領是 255）。</summary>
-    private const byte TempWarGoalStripeAlpha = 90;
+    private const byte TempWarGoalStripeAlpha = 140;
 
     /// <summary>戰爭中被圍攻的省份塗攻方顏色的斜紋（CK3 的佔領斜紋；戰線或省份變了才重建）。</summary>
     private void EnsureOccupation()
