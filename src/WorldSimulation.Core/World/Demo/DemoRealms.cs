@@ -244,8 +244,9 @@ public static partial class DemoRealms
         if (v is not null && l is not null)
         {
             var d = DemoHexWorld.Distance(new DemoCellRef(v.Column, v.Row), new DemoCellRef(l.Column, l.Row));
-            if (d > 2)
-                factors.Add(new($"離上級 {d} 格", -3 * (d - 2)));
+            var far = d * 100 / DemoTerritory.MapScalePercent(ctx.Map); // 【實驗】大地圖的距離照地圖倍率折算
+            if (far > 2)
+                factors.Add(new($"離上級 {d} 格", -3 * (far - 2)));
         }
         if (ctx.Culture(vassal) is { } c1 && ctx.Culture(liege) is { } c2 && c1 != c2)
             factors.Add(new("文化不同", -30));
@@ -271,8 +272,15 @@ public static partial class DemoRealms
         if (fold.Calm(vassal, week))
             factors.Add(new("剛被鎮壓", 25));
         var direct = fold.Liege.Count(kv => kv.Value == liege);
-        if (direct > 5)
-            factors.Add(new($"上級直屬 {direct} 個聚落", -3 * (direct - 5)));
+        var limit = ctx.Tier(liege) switch // 【實驗】直屬上限依上級的層級（CK3 的封臣上限依頭銜等級）
+        {
+            DemoSettlementTier.Capital => 15,
+            DemoSettlementTier.City => 10,
+            DemoSettlementTier.Town => 6,
+            _ => 3
+        };
+        if (direct > limit)
+            factors.Add(new($"上級直屬 {direct} 個聚落", -3 * (direct - limit)));
         if (ctx.StrongRule(liege))
             factors.Add(new("上級強勢統治", 10));
         if (fold.Conquered(vassal, week))
