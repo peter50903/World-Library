@@ -74,8 +74,9 @@ public static partial class DemoRealms
     public static int SubmitChance(int scalePercent) => Math.Max(0, TempSubmitChancePercent * (scalePercent - 100) / 100);
 
     /// <summary>
-    /// 第 08-104 章：小國要臣服的對象——兵力至少 <see cref="TempSubmitArmyTimes"/> 倍的王國（頂層、城市以上）裡，
-    /// 離小國最近、層級比小國高、而且小國歸附後（含「剛歸附」+15）效忠度不是負的那個聚落（王國的首都或它的下級）。沒有＝null。
+    /// 第 08-104 章：小國要臣服的對象——<paramref name="reach"/> 格內有聚落、兵力至少 <see cref="TempSubmitArmyTimes"/> 倍的王國（頂層、城市以上）裡
+    /// 兵力最強的那一國（CK3：越強越容易說服對方稱臣；強者越強，大國才長得大），再取它離小國最近、層級比小國高、
+    /// 小國歸附後（含「剛歸附」+15）效忠度不是負的聚落（王國的首都或它的下級）。沒有＝null。
     /// </summary>
     public static int? SubmitTo(int small, int week, Fold fold, DemoRealmContext ctx, IReadOnlyDictionary<int, int> lieges,
         IReadOnlyList<int> living, IReadOnlyDictionary<int, long> armies, int reach)
@@ -91,9 +92,9 @@ public static partial class DemoRealms
         return living.Where(m => m != small && Top(m, lieges) is var king && king != small && armies.ContainsKey(king)
                 && ctx.Tier(king) >= TempKingdomTier && armies[king] >= Math.Max(1, mine) * TempSubmitArmyTimes
                 && ctx.Tier(m) > tier && !fold.FreedFrom(small, m, week) && !fold.FreedFrom(small, king, week))
-            .Select(m => (Lord: m, Distance: DemoHexWorld.Distance(here, new DemoCellRef(byId[m].Column, byId[m].Row))))
+            .Select(m => (Lord: m, King: Top(m, lieges), Distance: DemoHexWorld.Distance(here, new DemoCellRef(byId[m].Column, byId[m].Row))))
             .Where(x => x.Distance <= reach)
-            .OrderBy(x => x.Distance).ThenBy(x => x.Lord)
+            .OrderByDescending(x => armies[x.King]).ThenBy(x => x.Distance).ThenBy(x => x.Lord)
             .Where(x => LoyaltyValue(small, x.Lord, week, fold, ctx) + TempNewVassalLoyalty >= 0)
             .Select(x => (int?)x.Lord).FirstOrDefault();
     }
