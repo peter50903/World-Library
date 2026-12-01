@@ -1,3 +1,4 @@
+using WorldSimulation.Core.World;
 using WorldSimulation.Core.World.Demo;
 using Xunit;
 
@@ -31,5 +32,13 @@ public sealed class DemoWarRegionTests
         Assert.Empty(DemoRealms.Region(2, 1, 0, sites, lieges, _ => true)); // 小地圖：只拿目標
         Assert.Empty(DemoRealms.Region(1, 1, 4, sites, lieges, _ => true)); // 打的是首都＝整個勢力本來就跟著走
         Assert.Equal(new[] { 4 }, DemoRealms.Region(2, 1, 2, sites, lieges, id => id != 3)); // 3 已成廢墟：4 自己割讓
+    }
+
+    /// <summary>第 08-103a 章：小地圖打贏只拿戰爭目標，地圖上沒有一併割讓的聚落。</summary>
+    [Fact]
+    public void SmallMapWarsCedeOnlyTheTarget()
+    {
+        var world = new DemoObserverWorld(WorldRecipe.ForSeeds(1UL, null, DemoMapSize.Wide), DemoWeeklyTempConfig.LivingForagingSample);
+        Assert.Empty(world.WarRegion(new DemoWar(1, 2, 3, 0)));
     }
 }

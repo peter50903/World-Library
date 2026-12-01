@@ -116,13 +116,19 @@ public partial class ObserverRoot
             await Shot("3_realms_close");
         }
         // 第 08-46 章：戰況——有進行中的征服戰爭就拉近到軍隊（行軍中）或被圍的聚落。
-        var war = world.Realms().Wars.Values.OrderBy(w => w.AttackerId).FirstOrDefault();
+        // 第 08-103a 章：挑打贏時割讓最多聚落的那場（看戰爭目標的淡斜紋）。
+        var war = world.Realms().Wars.Values.OrderByDescending(w => world.WarRegion(w).Count).ThenBy(w => w.AttackerId).FirstOrDefault();
         if (war is not null)
         {
             var status = world.WarStatus(war);
-            GD.Print($"WORLD_SIM_MAP_SHOT: War={war.AttackerId}->{war.TargetId} Stage={status.Stage} March={status.MarchLeft} Siege={status.SiegeDone}/{status.SiegeNeed} Holdings={war.Holdings.Count}");
+            GD.Print($"WORLD_SIM_MAP_SHOT: War={war.AttackerId}->{war.TargetId} Stage={status.Stage} March={status.MarchLeft} Siege={status.SiegeDone}/{status.SiegeNeed} Holdings={war.Holdings.Count} Region={world.WarRegion(war).Count}");
             _hexMap.ZoomToCell(world.Map.GetCell(status.ArmyAt.Column, status.ArmyAt.Row), 44f);
             await Shot("10_war_mid");
+            if (world.Sites.Settlements.FirstOrDefault(s => s.Id == war.TargetId) is { } goalSite)
+            {
+                _hexMap.ZoomToCell(world.Map.GetCell(goalSite.Column, goalSite.Row), 26f);
+                await Shot("26_war_goal_mid"); // 第 08-103a 章：戰爭目標與一併割讓的聚落（淡斜紋）
+            }
         }
         else
             GD.Print("WORLD_SIM_MAP_SHOT: War=none");

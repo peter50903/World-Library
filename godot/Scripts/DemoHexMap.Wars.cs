@@ -25,6 +25,9 @@ public sealed record WarFront(int Key, string Label, DemoCellRef From, DemoCellR
 
     /// <summary>第 08-79 章：本週交戰的雙方兵力與優勢加減（戰報提示用；null＝獨立戰爭、內戰）。</summary>
     public DemoBattleOdds? Odds { get; init; }
+
+    /// <summary>第 08-103a 章：打贏的話隨戰爭目標一併割讓的聚落（政治地圖畫淡斜紋；小地圖是空的）。</summary>
+    public IReadOnlyList<int> Region { get; init; } = Array.Empty<int>();
 }
 
 /// <summary>
@@ -416,7 +419,8 @@ public partial class DemoHexMap
         => WarFronts.Where(f => f.Target.Column == column && f.Target.Row == row
                 || f.Status is { Stage: not DemoWarStage.Marching } st && st.ArmyAt.Column == column && st.ArmyAt.Row == row) // 第 08-46 章：被圍的其他聚落
             .Select(f => $"⚔ {f.Label}｜第 {f.Weeks} 週" + (f.Score is { } score ? $"｜{Stage(f)}｜戰爭分數 {score}" : "") // 第 08-22a 章
-                + $"｜兵力 {TokenCount(f.AttackerArmy)} 對 {TokenCount(f.DefenderArmy)}｜攻方死 {f.AttackerLosses}、守方死 {f.DefenderLosses}")
+                + $"｜兵力 {TokenCount(f.AttackerArmy)} 對 {TokenCount(f.DefenderArmy)}｜攻方死 {f.AttackerLosses}、守方死 {f.DefenderLosses}"
+                + (f.Region.Count > 0 ? $"｜打贏的話周圍 {f.Region.Count} 處聚落一併割讓（淡斜紋）" : "")) // 第 08-103a 章
             .FirstOrDefault() ?? BattlefieldTip(column, row);
 
     /// <summary>第 08-46 章：戰況一句話。</summary>

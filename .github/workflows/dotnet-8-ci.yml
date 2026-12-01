@@ -666,7 +666,7 @@ jobs:
         run: |
           mkdir -p /tmp/shot-notes
           : > /tmp/shot-notes/all.txt
-          for name in 24_empire_far 25_empire_mid_crop 22_frost_far 23_frost_mid_crop 20_mountain_close 21_mountain_mid 1_realms_far 4_terrain_far 8_holding_big 8_holding_big_crop 9_holding_village 16_terrain_close_crop 3_realms_close_crop 2_realms_mid_crop 17_coast_close_crop 16_terrain_close 2_realms_mid 17_coast_close 3_realms_close 15_saga_crop 14_faith_window 13_faith_far 12_monster_front_mid_crop 11_war_window_crop 10_war_mid_crop 7_trade_close_crop 6_dark_age 5_culture_far 15_saga 9_holding_village_crop 12_monster_front_mid 11_war_window; do
+          for name in 26_war_goal_mid_crop 26_war_goal_mid 24_empire_far 25_empire_mid_crop 22_frost_far 23_frost_mid_crop 20_mountain_close 21_mountain_mid 1_realms_far 4_terrain_far 8_holding_big 8_holding_big_crop 9_holding_village 16_terrain_close_crop 3_realms_close_crop 2_realms_mid_crop 17_coast_close_crop 16_terrain_close 2_realms_mid 17_coast_close 3_realms_close 15_saga_crop 14_faith_window 13_faith_far 12_monster_front_mid_crop 11_war_window_crop 10_war_mid_crop 7_trade_close_crop 6_dark_age 5_culture_far 15_saga 9_holding_village_crop 12_monster_front_mid 11_war_window; do
             f="/tmp/map-shots/$name.thumb"
             [ -f "$f" ] || continue
             { fold -w 3900 "$f"; echo; } | grep -v '^$' > "/tmp/shot-notes/$name.txt"

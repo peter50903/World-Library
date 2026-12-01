@@ -889,6 +889,17 @@ public sealed partial class DemoObserverWorld
             id => _sites.Settlements.Any(s => s.Id == id && !s.IsRuin) && _population.GetValueOrDefault(id) > 0,
             id => ChronicleOf(id).Tier, Defense);
 
+    /// <summary>
+    /// 第 08-103a 章：這場征服戰爭打贏的話，隨戰爭目標一併割讓的守方聚落（照目前的隸屬；小地圖是空的）。
+    /// 跟週結算同一個函式（<see cref="DemoRealms.Region"/>），所以地圖上畫的就是打贏時真的會割讓的。
+    /// </summary>
+    public IReadOnlyList<int> WarRegion(DemoWar war)
+    {
+        ArgumentNullException.ThrowIfNull(war);
+        return DemoRealms.Region(war.TargetId, war.DefenderId, DemoRealms.RegionRadius(DemoTerritory.MapScalePercent(Map)), _sites.Settlements,
+            Realms().Liege, id => _sites.Settlements.Any(s => s.Id == id && !s.IsRuin) && _population.GetValueOrDefault(id) > 0);
+    }
+
     /// <summary>第 08-79 章：一場征服戰爭本週交戰的雙方兵力與優勢加減（與週結算的交戰用同一組輸入）。</summary>
     public DemoBattleOdds BattleOdds(DemoWar war)
     {
