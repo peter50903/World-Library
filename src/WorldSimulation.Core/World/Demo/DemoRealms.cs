@@ -282,9 +282,18 @@ public static partial class DemoRealms
             factors.Add(new(text, value));
         foreach (var (text, value) in DemoTraits.VassalLoyalty(ctx.Leader?.Invoke(vassal)?.Traits ?? DemoTrait.None))
             factors.Add(new(text, value));
-        if (ctx.AgeOfWeek?.Invoke(week) is { } age && DemoAges.Loyalty(age) != 0)
-            factors.Add(new(DemoAges.Name(age), DemoAges.Loyalty(age))); // 第 08-6c 章
         CivilFactors(vassal, liege, week, fold, factors); // 第 08-19f 章：新君即位、國王出身於此、擁立了現任國王
+        if (ctx.AgeOfWeek?.Invoke(week) is { } age)
+        {
+            // 第 08-106 章：征服時代各項扣分只剩 25%（下級少有怨言），混沌時代放大到 150%。
+            var percent = DemoAges.LoyaltyPenaltyPercent(age);
+            if (percent != 100)
+                for (var i = 0; i < factors.Count; i++)
+                    if (factors[i].Value < 0)
+                        factors[i] = new($"{factors[i].Text}（{DemoAges.Name(age)} ×{percent}%）", factors[i].Value * percent / 100);
+            if (DemoAges.Loyalty(age) != 0)
+                factors.Add(new(DemoAges.Name(age), DemoAges.Loyalty(age))); // 第 08-6c 章
+        }
         return factors;
     }
 

@@ -200,11 +200,11 @@ public static class DemoAges
     {
         DemoAge.Sun => "烈日當空，熱浪與野火頻仍，田地減產，朝聖者湧向聖地",
         DemoAge.Dark => "長夜降臨，地下城接連出現，怪物繁衍加快",
-        DemoAge.Chaos => "人心浮動，下級不再安分，叛亂與內戰頻起",
+        DemoAge.Chaos => "人心浮動，下級的不滿加倍放大，叛亂與內戰頻起",
         DemoAge.Frost => "寒冬漫長，收成減少，行軍遲緩，南北的海面結冰",
         DemoAge.Miracle => "靈光遍地，學問與英雄輩出",
         DemoAge.Monster => "魔物橫行，地下城四處湧現，怪物更強、獸潮不斷，最大的地下城會建立魔王國",
-        DemoAge.Conquest => "群雄逐鹿，國力大增、戰火四起，時代結束前必有一國一統天下",
+        DemoAge.Conquest => "群雄逐鹿，國力大增、戰火四起，下級少有怨言，時代結束前必有一國一統天下",
         _ => "風調雨順，萬物滋長"
     };
 
@@ -275,6 +275,20 @@ public static class DemoAges
 
     /// <summary>忠誠度的加減。</summary>
     public static int Loyalty(DemoAge age) => age == DemoAge.Chaos ? TempChaosLoyalty : 0;
+
+    /// <summary>
+    /// 【TEMP】第 08-106 章（使用者 2026-12-02：時代當作標籤調整數值；「征服時代國家的忠誠度高，各種扣分都會 −75%，混亂時代忠誠度扣分 +50%」）：
+    /// 忠誠度的各項扣分乘幾 %（時代本身的加減不算在內）。
+    /// </summary>
+    public const int TempConquestPenaltyPercent = 25, TempChaosPenaltyPercent = 150;
+
+    /// <summary>第 08-106 章：忠誠度的各項扣分乘幾 %（征服時代 25、混沌時代 150、其他 100）。</summary>
+    public static int LoyaltyPenaltyPercent(DemoAge? age) => age switch
+    {
+        DemoAge.Conquest => TempConquestPenaltyPercent,
+        DemoAge.Chaos => TempChaosPenaltyPercent,
+        _ => 100
+    };
 
     /// <summary>食物來源產量的加減（%；與技術、熱浪等其他修正相加）。</summary>
     public static long SourcePercent(DemoAge age) => age switch
