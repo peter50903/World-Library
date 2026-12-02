@@ -142,7 +142,8 @@ public sealed class DemoUnificationTests
         fold.Apply(new DemoSettlementEvent(2, TimeSpan.Zero, a, "", DemoSettlementEventKind.EmpireProclaimed, 85, ""));
         Assert.Equal(plain.Sum(f => f.Value < 0 ? f.Value * 25 / 100 : f.Value) + DemoUnification.FortuneLoyalty(DemoUnification.TempFortuneMax),
             DemoRealms.LoyaltyValue(b, a, 100, fold, ctx));
-        Assert.Contains(DemoRealms.Loyalty(b, a, 100, fold, ctx), f => f.Text == $"帝國國運 {DemoUnification.TempFortuneMax}" && f.Value == 50);
+        Assert.Contains(DemoRealms.Loyalty(b, a, 100, fold, ctx), f => f.Text == $"帝國國運 {DemoUnification.TempFortuneMax}"
+            && f.Value == DemoUnification.TempFortuneMax * DemoUnification.TempFortuneLoyaltyPercent / 100);
         fold.Apply(new DemoSettlementEvent(3, TimeSpan.Zero, a, "", DemoSettlementEventKind.EmpireFortune, DemoUnification.PackFortune(0, 85), ""));
         Assert.Equal(plain.Sum(f => f.Value), DemoRealms.LoyaltyValue(b, a, 100, fold, ctx));
     }
