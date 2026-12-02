@@ -29,11 +29,12 @@ public static class DemoUnification
     /// 每年的變動：歲月消磨、皇帝公正、皇帝身負天命、皇帝暴虐、新君即位、國土每增減 1%；國運到幾以上帝國穩住（下級扣分只剩 25%）。
     /// </summary>
     public const int TempFortuneMax = 100, TempFortuneFloor = 40, TempFortuneDecay = -1, TempFortuneJust = 3, TempFortuneChosen = 3,
-        TempFortuneCruel = -3, TempFortuneNewReign = -15, TempFortunePerShare = 1, TempFortuneSteady = 50, TempFortuneLoyaltyPercent = 50,
+        TempFortuneCruel = -3, TempFortuneNewReign = -15, TempFortunePerShare = 1, TempFortuneSteady = 50, TempFortuneLoyaltyPercent = 80,
         TempFortunePeak = 75; // 第 08-107a 章：盛極而衰——國運高於這個才有歲月消磨
 
     /// <summary>
-    /// 第 08-107 章：帝國的下級另外加的忠誠「帝國國運」＝國運 × <see cref="TempFortuneLoyaltyPercent"/>%（國運 100＝+50）。
+    /// 第 08-107 章：帝國的下級另外加的忠誠「帝國國運」＝國運 × <see cref="TempFortuneLoyaltyPercent"/>%（國運 100＝+80）。
+    /// 第 08-107a 章：一半→八成——國運 60 時遠方舊王國（扣分 −120 以上）還是不忠，帝國在國運 60 上下就開始崩。
     /// 只乘倍率不夠：離都城遠、文化不同的舊王國扣分疊到 −100 以上，乘 25% 還是不忠，征服時代一結束 2～7 年就崩。
     /// </summary>
     public static int FortuneLoyalty(int fortune) => Math.Clamp(fortune, 0, TempFortuneMax) * TempFortuneLoyaltyPercent / 100;
