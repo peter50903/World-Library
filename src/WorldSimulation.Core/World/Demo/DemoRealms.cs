@@ -311,6 +311,8 @@ public static partial class DemoRealms
                     factors[i] = new($"{factors[i].Text}（{why} ×{percent}%）", factors[i].Value * percent / 100);
         if (era is { } flat && DemoAges.Loyalty(flat) != 0)
             factors.Add(new(DemoAges.Name(flat), DemoAges.Loyalty(flat))); // 第 08-6c 章
+        if (fold.EmpireHead is { } empireHead && Top(vassal, fold.Liege) == empireHead && DemoUnification.FortuneLoyalty(fold.EmpireFortune) > 0)
+            factors.Add(new($"帝國國運 {fold.EmpireFortune}", DemoUnification.FortuneLoyalty(fold.EmpireFortune))); // 第 08-107 章
         return factors;
     }
 
