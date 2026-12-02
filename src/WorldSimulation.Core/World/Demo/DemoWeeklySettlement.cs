@@ -353,7 +353,10 @@ public enum DemoSettlementEventKind
 
     /// <summary>第 08-98 章：霸主一統天下、稱帝（人數欄＝國土 %；根因）；帝國分崩離析（人數欄＝剩下的國土 %；根因）。</summary>
     EmpireProclaimed = 63,
-    EmpireFell = 64
+    EmpireFell = 64,
+
+    /// <summary>第 08-107 章：帝國國運（稱帝時與每滿一年；人數欄＝國運 ×1000＋國土 %；根因）。</summary>
+    EmpireFortune = 65
 }
 
 /// <summary>
@@ -406,6 +409,7 @@ public sealed record DemoSettlementEvent(
                 or DemoSettlementEventKind.ExpeditionSetOut or DemoSettlementEventKind.SwarmSetOut or DemoSettlementEventKind.ExpeditionReturned // 第 08-50 章
                 or DemoSettlementEventKind.DemonRealmRose or DemoSettlementEventKind.DemonRealmFell or DemoSettlementEventKind.DemonOccupied // 第 08-96 章
                 or DemoSettlementEventKind.EmpireProclaimed or DemoSettlementEventKind.EmpireFell // 第 08-98 章
+                or DemoSettlementEventKind.EmpireFortune // 第 08-107 章
                 or DemoSettlementEventKind.VassalJoined or DemoSettlementEventKind.SecessionArmed or DemoSettlementEventKind.SecessionPeaceful
                 or DemoSettlementEventKind.SecessionBattle or DemoSettlementEventKind.Independence or DemoSettlementEventKind.SecessionFailed
                 or DemoSettlementEventKind.FactionJoined or DemoSettlementEventKind.FactionLeft

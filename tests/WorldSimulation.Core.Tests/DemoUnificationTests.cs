@@ -93,4 +93,51 @@ public sealed class DemoUnificationTests
         Assert.Equal(3, events.Count(e => e.Kind == DemoSettlementEventKind.VassalJoined));
         Assert.DoesNotContain(events, e => e.Kind == DemoSettlementEventKind.EmpireProclaimed);
     }
+
+    /// <summary>第 08-107 章：帝國國運——越早一統越高、每年看皇帝與國土增減、國運越高下級越忠誠。</summary>
+    [Fact]
+    public void TheEmpiresFortuneRisesAndFallsWithItsEmperors()
+    {
+        Assert.Equal(DemoUnification.TempFortuneFloor, DemoUnification.StartFortune(0));
+        Assert.Equal(DemoUnification.TempFortuneMax, DemoUnification.StartFortune(52 * DemoUnification.TempFinalYears));
+        Assert.Equal(DemoUnification.TempFortuneMax, DemoUnification.StartFortune(52 * 30));
+        Assert.Equal(25, DemoUnification.PenaltyPercent(100));
+        Assert.Equal(100, DemoUnification.PenaltyPercent(0));
+        Assert.Equal((72, 85), DemoUnification.UnpackFortune(DemoUnification.PackFortune(72, 85)));
+        Assert.Equal(DemoUnification.TempFortuneDecay, DemoUnification.FortuneChanges(DemoTrait.None, false, 0).Sum(c => c.Value));
+        Assert.True(DemoUnification.FortuneChanges(DemoTrait.Just, false, 0).Sum(c => c.Value) > 0);
+        Assert.True(DemoUnification.FortuneChanges(DemoTrait.Cruel, true, -5).Sum(c => c.Value) < DemoUnification.TempFortuneNewReign);
+
+        // 每滿一年結算一次：暴虐的皇帝、國土沒變。
+        var (world, heads, territory) = Setup(new[] { 9, 1 });
+        var fold = new DemoRealms.Fold();
+        fold.Apply(new DemoSettlementEvent(10, TimeSpan.Zero, heads[0], "帝都", DemoSettlementEventKind.EmpireProclaimed, 90, "稱帝"));
+        Assert.Equal(DemoUnification.TempFortuneMax, fold.EmpireFortune);
+        var lands = DemoUnification.Lands(territory, fold.Liege, _ => true);
+        var hope = new DemoAgeSpan(DemoAge.Hope, 121, 150);
+        Assert.Empty(DemoUnification.Advance(10 + 51, TimeSpan.Zero, hope, fold, lands, world.Sites, _ => true, new HashSet<int>(), 1, _ => DemoTrait.Cruel));
+        var yearly = Assert.Single(DemoUnification.Advance(10 + 52, TimeSpan.Zero, hope, fold, lands, world.Sites, _ => true, new HashSet<int>(), 1, _ => DemoTrait.Cruel));
+        Assert.Equal(DemoSettlementEventKind.EmpireFortune, yearly.Kind);
+        Assert.Equal((DemoUnification.TempFortuneMax + DemoUnification.TempFortuneDecay + DemoUnification.TempFortuneCruel, 90),
+            DemoUnification.UnpackFortune(yearly.Count));
+        fold.Apply(yearly);
+        Assert.Equal(DemoUnification.TempFortuneMax + DemoUnification.TempFortuneDecay + DemoUnification.TempFortuneCruel, fold.EmpireFortune);
+    }
+
+    /// <summary>第 08-107 章：帝國的下級忠誠扣分乘國運的倍率（國運 100＝25%、0＝跟平常一樣）。</summary>
+    [Fact]
+    public void TheEmpiresVassalsAreLoyalWhileItsFortuneLasts()
+    {
+        var (world, heads, _) = Setup(new[] { 1, 1 });
+        var (a, b) = (heads[0], heads[1]);
+        var fold = new DemoRealms.Fold();
+        fold.Apply(new DemoSettlementEvent(1, TimeSpan.Zero, b, "", DemoSettlementEventKind.VassalJoined, a, ""));
+        var ctx = new DemoRealmContext(world.Sites, _ => 50, _ => 1, _ => null, _ => DemoSettlementTier.Village, _ => false);
+        var plain = DemoRealms.Loyalty(b, a, 100, fold, ctx);
+        Assert.Contains(plain, f => f.Value < 0);
+        fold.Apply(new DemoSettlementEvent(2, TimeSpan.Zero, a, "", DemoSettlementEventKind.EmpireProclaimed, 85, ""));
+        Assert.Equal(plain.Sum(f => f.Value < 0 ? f.Value * 25 / 100 : f.Value), DemoRealms.LoyaltyValue(b, a, 100, fold, ctx));
+        fold.Apply(new DemoSettlementEvent(3, TimeSpan.Zero, a, "", DemoSettlementEventKind.EmpireFortune, DemoUnification.PackFortune(0, 85), ""));
+        Assert.Equal(plain.Sum(f => f.Value), DemoRealms.LoyaltyValue(b, a, 100, fold, ctx));
+    }
 }

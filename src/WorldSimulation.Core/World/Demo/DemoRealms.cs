@@ -138,6 +138,11 @@ public static partial class DemoRealms
 
         public int EmpireWeek { get; private set; }
 
+        /// <summary>第 08-107 章：帝國的國運（0～100）與上次結算時的國土 %（沒有帝國＝0）。</summary>
+        public int EmpireFortune { get; private set; }
+
+        public int EmpireShare { get; private set; }
+
         /// <summary>剛被鎮壓（停戰中）。</summary>
         public bool Calm(int settlementId, int week) => _truceUntil.TryGetValue(settlementId, out var until) && week < until;
 
@@ -169,9 +174,16 @@ public static partial class DemoRealms
                 case DemoSettlementEventKind.EmpireProclaimed: // 第 08-98 章
                     EmpireHead = id;
                     EmpireWeek = e.Week;
+                    EmpireFortune = DemoUnification.TempFortuneMax;
+                    EmpireShare = (int)Math.Clamp(e.Count, 0, 100);
+                    break;
+                case DemoSettlementEventKind.EmpireFortune when EmpireHead == id: // 第 08-107 章
+                    (EmpireFortune, EmpireShare) = DemoUnification.UnpackFortune(e.Count);
                     break;
                 case DemoSettlementEventKind.EmpireFell when EmpireHead == id:
                     EmpireHead = null;
+                    EmpireFortune = 0;
+                    EmpireShare = 0;
                     break;
                 case DemoSettlementEventKind.FactionLeft:
                     _faction.Remove(id);
@@ -283,17 +295,22 @@ public static partial class DemoRealms
         foreach (var (text, value) in DemoTraits.VassalLoyalty(ctx.Leader?.Invoke(vassal)?.Traits ?? DemoTrait.None))
             factors.Add(new(text, value));
         CivilFactors(vassal, liege, week, fold, factors); // 第 08-19f 章：新君即位、國王出身於此、擁立了現任國王
-        if (ctx.AgeOfWeek?.Invoke(week) is { } age)
+        // 第 08-106 章：征服時代各項扣分只剩 25%（下級少有怨言），混沌時代放大到 150%。
+        // 第 08-107 章：帝國的下級再乘國運的倍率（國運 100＝25%、0＝100%）。
+        var era = ctx.AgeOfWeek?.Invoke(week);
+        var percent = era is { } eraAge ? DemoAges.LoyaltyPenaltyPercent(eraAge) : 100;
+        var why = era is { } named && percent != 100 ? DemoAges.Name(named) : null;
+        if (fold.EmpireHead is { } empire && Top(vassal, fold.Liege) == empire)
         {
-            // 第 08-106 章：征服時代各項扣分只剩 25%（下級少有怨言），混沌時代放大到 150%。
-            var percent = DemoAges.LoyaltyPenaltyPercent(age);
-            if (percent != 100)
-                for (var i = 0; i < factors.Count; i++)
-                    if (factors[i].Value < 0)
-                        factors[i] = new($"{factors[i].Text}（{DemoAges.Name(age)} ×{percent}%）", factors[i].Value * percent / 100);
-            if (DemoAges.Loyalty(age) != 0)
-                factors.Add(new(DemoAges.Name(age), DemoAges.Loyalty(age))); // 第 08-6c 章
+            percent = percent * DemoUnification.PenaltyPercent(fold.EmpireFortune) / 100;
+            why = why is null ? $"帝國國運 {fold.EmpireFortune}" : $"{why}、帝國國運 {fold.EmpireFortune}";
         }
+        if (percent != 100)
+            for (var i = 0; i < factors.Count; i++)
+                if (factors[i].Value < 0)
+                    factors[i] = new($"{factors[i].Text}（{why} ×{percent}%）", factors[i].Value * percent / 100);
+        if (era is { } flat && DemoAges.Loyalty(flat) != 0)
+            factors.Add(new(DemoAges.Name(flat), DemoAges.Loyalty(flat))); // 第 08-6c 章
         return factors;
     }
 

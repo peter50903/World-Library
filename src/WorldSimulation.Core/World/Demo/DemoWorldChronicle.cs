@@ -122,6 +122,7 @@ public static class DemoWorldChronicle
         var knownTechs = new HashSet<DemoTechnology>();
         var firstBuilt = new HashSet<string>(StringComparer.Ordinal); // 第 08-35 章：世上第一座
         var eraStarts = new Dictionary<int, DemoEra>();
+        var fortuneTier = new Dictionary<int, string>(); // 第 08-107 章：每個帝國上一次的國運說法（變了才進史書）
         // 第 08-47 章：一場征服戰爭寫成完整的一段（接在結束的那一條後面：行軍、野戰、圍城、佔領、雙方死傷）。
         var warStories = DemoWarReports.All(events, world.Sites).Where(r => r.EndEventId > 0)
             .ToDictionary(r => r.EndEventId, r => DemoWarReports.Story(r, id => names.GetValueOrDefault(id, $"#{id}")));
@@ -251,8 +252,20 @@ public static class DemoWorldChronicle
                     break;
                 case DemoSettlementEventKind.EmpireProclaimed: // 第 08-98 章：一統、帝國崩潰是世界大事（跟征服同一級）
                 case DemoSettlementEventKind.EmpireFell:
+                    fortuneTier.Remove(e.SettlementId);
                     AddWorld(e.Week, WeightConquest, DemoChronicleCategory.Realm, e.EventId, Name(e.SettlementId), T(" " + DemoPlayerDetail.Clean(e.Cause)));
                     break;
+                case DemoSettlementEventKind.EmpireFortune:
+                {
+                    // 第 08-107 章：帝國國運由盛轉衰（或中興）才進史書；每年的結算不記。
+                    var tier = DemoUnification.FortuneTier(DemoUnification.UnpackFortune(e.Count).Fortune);
+                    var before = fortuneTier.GetValueOrDefault(e.SettlementId);
+                    fortuneTier[e.SettlementId] = tier;
+                    if (before is not null && before != tier)
+                        AddWorld(e.Week, WeightConquest, DemoChronicleCategory.Realm, e.EventId, Name(e.SettlementId),
+                            T($" 帝國國運由{before}轉為{tier}：{DemoPlayerDetail.Clean(e.Cause)}"));
+                    break;
+                }
                 case DemoSettlementEventKind.DemonOccupied:
                     Add(e.Week, DemoChronicleLevel.Major, DemoChronicleCategory.Wilds, e.EventId, Name(e.SettlementId), T(" " + DemoPlayerDetail.Clean(e.Cause)));
                     break;
