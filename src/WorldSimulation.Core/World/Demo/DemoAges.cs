@@ -62,6 +62,12 @@ public static class DemoAges
     /// <summary>【TEMP】每個時代持續 30～60 年。</summary>
     public const int TempMinYears = 30, TempMaxYears = 60;
 
+    /// <summary>
+    /// 【TEMP】第 08-108 章（使用者 2026-12-02：「固定每一百年才重新抽選一個時代，下一個時代可以重複」）：每個時代幾年。
+    /// 抽到同一個時代就是延續（合成一段，例如兩百年的征服時代）。<see cref="TempMinYears"/>、<see cref="TempMaxYears"/> 不再使用。
+    /// </summary>
+    public const int TempAgeYears = 100;
+
     /// <summary>【TEMP】烈日時代熱浪與野火的機率 ×3；黑暗時代地下城出現的機率 ×3、數量上限 ×2；混沌時代忠誠 −15。</summary>
     public const int TempSunFirePercent = 300, TempDarkDungeonPercent = 300, TempDarkDungeonTargetPercent = 200, TempChaosLoyalty = -15;
 
@@ -113,16 +119,23 @@ public static class DemoAges
         var all = Enum.GetValues<DemoAge>();
         var age = DemoAge.Hope;
         var from = 1;
-        for (var index = 0; spans.Count == 0 || from <= untilYear; index++)
+        for (var index = 0; ; index++)
         {
-            var years = TempMinYears + (int)(Draw(rng, index, 0) % (ulong)(TempMaxYears - TempMinYears + 1));
-            spans.Add(new DemoAgeSpan(age, from, from + years - 1));
-            from += years;
+            // 第 08-108 章：每一百年抽一次；抽到同一個時代就延續（合成一段）。
+            if (spans.Count > 0 && spans[^1].Age == age)
+                spans[^1] = new DemoAgeSpan(age, spans[^1].FromYear, from + TempAgeYears - 1);
+            else
+                spans.Add(new DemoAgeSpan(age, from, from + TempAgeYears - 1));
+            from += TempAgeYears;
             // 第 08-95 章：魔物時代最早第 TempMonsterFirstYear 年才會輪到（開拓期不讓怪物壓垮人類）。
             // 第 08-98 章：征服時代最早第 TempConquestFirstYear 年（王國大多已經成立）。
-            var options = all.Where(a => a != age && (a != DemoAge.Monster || from >= TempMonsterFirstYear)
+            var options = all.Where(a => (a != DemoAge.Monster || from >= TempMonsterFirstYear)
                 && (a != DemoAge.Conquest || from >= TempConquestFirstYear)).ToArray();
-            age = options[(int)(Draw(rng, index, 1) % (ulong)options.Length)];
+            var next = options[(int)(Draw(rng, index, 1) % (ulong)options.Length)];
+            // 算到 untilYear 為止；最後一段如果下一個百年還是同一個時代，要先接上，時代的結束年才對（征服時代的期限要用）。
+            if (from > untilYear && next != age)
+                break;
+            age = next;
         }
         return spans;
     }
