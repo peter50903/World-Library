@@ -933,6 +933,9 @@ public sealed partial class DemoObserverWorld
     /// <summary>第 08-98 章：大一統的帝國（頂層聚落；沒有＝null）。</summary>
     public int? EmpireHead => Realms().EmpireHead;
 
+    /// <summary>第 08-107 章：帝國的國運（0～100；沒有帝國＝0）。</summary>
+    public int EmpireFortune => Realms().EmpireFortune;
+
     /// <summary>第 08-42 章：地下城在不在海上（地圖不變，算一次就記住）。</summary>
     private readonly Dictionary<long, bool> _seaDungeon = new();
 
@@ -1228,8 +1231,10 @@ public sealed partial class DemoObserverWorld
                         .Concat(realmEvents.Where(e => e.Kind is DemoSettlementEventKind.VassalJoined or DemoSettlementEventKind.Conquered or DemoSettlementEventKind.WarDeclared)
                             .Select(e => (int)e.Count))
                         .ToHashSet();
+                    var emperors = RealmContext(lifecycle.Outcome.Sites, id => lifecycle.Population.ResidentsOf(id), culture, lifecycle.Population.Representatives).Leader;
                     var unify = DemoUnification.Advance(report.Week, report.WorldTime, DemoAges.Schedule(_rng, _ageChanges, report.Week)[^1], Realms(), RealmLands(),
-                        lifecycle.Outcome.Sites, livingNow.Contains, touched, checked(landNextId + cleared.Count + split.Count + faithEvents.Count + environmentEvents.Count + monsterEvents.Count + realmEvents.Count));
+                        lifecycle.Outcome.Sites, livingNow.Contains, touched, checked(landNextId + cleared.Count + split.Count + faithEvents.Count + environmentEvents.Count + monsterEvents.Count + realmEvents.Count),
+                        head => emperors?.Invoke(Realms().Seat(head))?.Traits ?? DemoTrait.None); // 第 08-107 章：國運看皇帝
                     if (unify.Count > 0)
                         realmEvents = realmEvents.Concat(unify).ToList();
                 }

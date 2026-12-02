@@ -23,6 +23,57 @@ public static class DemoUnification
 
     private const int WeeksPerYear = 52;
 
+    /// <summary>
+    /// 【TEMP】第 08-107 章（使用者 2026-12-02 同意：帝國國運——有的帝國時代一結束就崩，有的撐過好幾個時代、幾百年）：
+    /// 稱帝時的國運（時代將盡才勉強一統＝下限，離時代結束還有 <see cref="TempFinalYears"/> 年以上就一統＝上限）；
+    /// 每年的變動：歲月消磨、皇帝公正、皇帝身負天命、皇帝暴虐、新君即位、國土每增減 1%；國運到幾以上帝國穩住（下級扣分只剩 25%）。
+    /// </summary>
+    public const int TempFortuneMax = 100, TempFortuneFloor = 40, TempFortuneDecay = -1, TempFortuneJust = 3, TempFortuneChosen = 3,
+        TempFortuneCruel = -3, TempFortuneNewReign = -15, TempFortunePerShare = 1, TempFortuneSteady = 50, TempFortuneLoyaltyPercent = 50;
+
+    /// <summary>
+    /// 第 08-107 章：帝國的下級另外加的忠誠「帝國國運」＝國運 × <see cref="TempFortuneLoyaltyPercent"/>%（國運 100＝+50）。
+    /// 只乘倍率不夠：離都城遠、文化不同的舊王國扣分疊到 −100 以上，乘 25% 還是不忠，征服時代一結束 2～7 年就崩。
+    /// </summary>
+    public static int FortuneLoyalty(int fortune) => Math.Clamp(fortune, 0, TempFortuneMax) * TempFortuneLoyaltyPercent / 100;
+
+    /// <summary>第 08-107 章：國運事件的人數欄＝國運 ×1000＋國土 %。</summary>
+    public static long PackFortune(int fortune, int share) => fortune * 1000L + Math.Clamp(share, 0, 100);
+
+    /// <summary>第 08-107 章：從國運事件的人數欄讀出國運與國土 %。</summary>
+    public static (int Fortune, int Share) UnpackFortune(long count) => ((int)(count / 1000), (int)(count % 1000));
+
+    /// <summary>第 08-107 章：國運的說法（鼎盛 75 以上、穩固 50 以上、動搖 25 以上、衰微）。</summary>
+    public static string FortuneTier(int fortune) => fortune >= 75 ? "鼎盛" : fortune >= 50 ? "穩固" : fortune >= 25 ? "動搖" : "衰微";
+
+    /// <summary>第 08-107 章：稱帝時的國運——離時代結束還有幾週就一統（越早越高；最後 13 週強制歸一＝<see cref="TempFortuneFloor"/>）。</summary>
+    public static int StartFortune(int weeksBeforeDeadline)
+        => TempFortuneFloor + (TempFortuneMax - TempFortuneFloor) * Math.Clamp(weeksBeforeDeadline, 0, TempFinalYears * WeeksPerYear) / (TempFinalYears * WeeksPerYear);
+
+    /// <summary>
+    /// 第 08-107 章：帝國下級的忠誠扣分乘幾 %——國運 <see cref="TempFortuneSteady"/> 以上＝25%（跟征服時代一樣，帝國穩住）；
+    /// 以下越低越接近 100%（國運 0＝跟平常一樣）。第一版照國運直線換算，國運 70 時扣分還有 47%，時代一結束 3～7 年就崩，改成鼎盛、穩固都撐得住。
+    /// </summary>
+    public static int PenaltyPercent(int fortune)
+        => fortune >= TempFortuneSteady ? 25 : 100 - 75 * Math.Clamp(fortune, 0, TempFortuneSteady) / TempFortuneSteady;
+
+    /// <summary>第 08-107 章：一年的國運變動（各項與數值；<paramref name="newReign"/>＝這一年換了皇帝）。</summary>
+    public static IReadOnlyList<(string Text, int Value)> FortuneChanges(DemoTrait emperor, bool newReign, int shareChange)
+    {
+        var list = new List<(string, int)> { ("歲月消磨", TempFortuneDecay) };
+        if ((emperor & DemoTrait.Just) != 0)
+            list.Add(("皇帝公正", TempFortuneJust));
+        if ((emperor & DemoTrait.Chosen) != 0)
+            list.Add(("皇帝身負天命", TempFortuneChosen));
+        if ((emperor & DemoTrait.Cruel) != 0)
+            list.Add(("皇帝暴虐", TempFortuneCruel));
+        if (newReign)
+            list.Add(("新君即位", TempFortuneNewReign));
+        if (shareChange != 0)
+            list.Add((shareChange > 0 ? $"國土 +{shareChange}%" : $"國土 {shareChange}%", shareChange * TempFortunePerShare));
+        return list;
+    }
+
     /// <summary>每個勢力（頂層聚落）的土地格數。</summary>
     public static IReadOnlyDictionary<int, int> Lands(DemoTerritoryMap territory, IReadOnlyDictionary<int, int> lieges, Func<int, bool> alive)
     {
@@ -67,7 +118,8 @@ public static class DemoUnification
     /// <paramref name="span"/>＝目前的時代（不是征服時代時只檢查帝國是否崩潰）。
     /// </summary>
     public static IReadOnlyList<DemoSettlementEvent> Advance(int week, TimeSpan worldTime, DemoAgeSpan span, DemoRealms.Fold fold,
-        IReadOnlyDictionary<int, int> lands, DemoWorldSites sites, Func<int, bool> alive, IReadOnlySet<int> touched, long nextEventId)
+        IReadOnlyDictionary<int, int> lands, DemoWorldSites sites, Func<int, bool> alive, IReadOnlySet<int> touched, long nextEventId,
+        Func<int, DemoTrait>? rulerTraits = null) // 第 08-107 章：頂層聚落的國君特質（帝國國運看皇帝）
     {
         ArgumentNullException.ThrowIfNull(span);
         ArgumentNullException.ThrowIfNull(fold);
@@ -94,9 +146,21 @@ public static class DemoUnification
                     : $"{Name(emperor)}帝國的國土只剩 {share}%，帝國分崩離析");
                 return events;
             }
+            // 第 08-107 章：每滿一年結算一次國運（歲月消磨、皇帝、換皇帝、國土增減）。
+            if (week > fold.EmpireWeek && (week - fold.EmpireWeek) % WeeksPerYear == 0)
+            {
+                var reign = fold.ReignWeek(emperor);
+                var changes = FortuneChanges(rulerTraits?.Invoke(emperor) ?? DemoTrait.None,
+                    reign is { } r && r > week - WeeksPerYear && r > fold.EmpireWeek, share - fold.EmpireShare);
+                var next = Math.Clamp(fold.EmpireFortune + changes.Sum(c => c.Value), 0, TempFortuneMax);
+                Add(emperor, DemoSettlementEventKind.EmpireFortune, PackFortune(next, share),
+                    $"{Name(emperor)}帝國國運 {next}（{FortuneTier(next)}；{string.Join("、", changes.Select(c => $"{c.Text} {(c.Value > 0 ? "+" : "")}{c.Value}"))}）");
+            }
         }
         if (span.Age != DemoAge.Conquest || Hegemon(lands) is not { } hegemon || !alive(hegemon))
             return events;
+        var deadline = Deadline(span);
+        var left = deadline - week; // 到期限還有幾週（0＝最後一週）
         var lord = new Dictionary<int, int>(lands);
         var total = lord.Values.Sum();
         int Share() => total == 0 ? 0 : (int)((long)lord.GetValueOrDefault(hegemon) * 100 / total);
@@ -105,14 +169,16 @@ public static class DemoUnification
             if (fold.EmpireHead == hegemon || events.Any(e => e.Kind == DemoSettlementEventKind.EmpireProclaimed))
                 return;
             Add(hegemon, DemoSettlementEventKind.EmpireProclaimed, Share(), $"{Name(hegemon)}{how}一統天下，建立{Name(hegemon)}帝國（國土 {Share()}%）");
+            // 第 08-107 章：稱帝時的國運——越早一統越高，時代將盡才勉強一統的人心未附。
+            var start = StartFortune(left);
+            Add(hegemon, DemoSettlementEventKind.EmpireFortune, PackFortune(start, Share()),
+                $"{Name(hegemon)}帝國國運 {start}（{FortuneTier(start)}；{(left >= TempFinalYears * WeeksPerYear ? "天命所歸" : $"離時代結束還有 {Math.Max(0, left / WeeksPerYear)} 年才一統")}）");
         }
         if (Share() >= TempTargetPercent)
         {
             Proclaim("");
             return events;
         }
-        var deadline = Deadline(span);
-        var left = deadline - week; // 到期限還有幾週（0＝最後一週）
         var final = left >= 0 && left < TempFinalWeeks;
         var yearly = !final && left >= 0 && left < TempFinalYears * WeeksPerYear && left % WeeksPerYear == 0;
         if (!final && !yearly)

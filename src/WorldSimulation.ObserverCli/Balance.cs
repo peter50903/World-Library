@@ -120,6 +120,7 @@ public sealed class BalanceTracker
         public string Grievances = ""; // 第 08-104 章：不忠的下級最常見的扣分因素（前 4 項：幾個下級有）
         public int DemonRose, DemonFell, DemonOccupied; // 第 08-96 章
         public int Lead, Empires, EmpireFalls, Submitted; // 第 08-98 章：最大勢力的國土 %、稱帝、帝國崩潰、天下歸心的歸附
+        public int Fortune = -1; // 第 08-107 章：十年末帝國的國運（沒有帝國＝−1）
         public string Crown = "", CityFacilities = "";
         public char Age;
     }
@@ -127,6 +128,8 @@ public sealed class BalanceTracker
     private readonly List<Step> _steps = new();
     private Step _current = new();
     private int _lastWeek;
+    private readonly Dictionary<int, int> _empireSince = new(); // 第 08-107 章：還在的帝國從第幾年開始
+    private readonly List<string> _empires = new(); // 第 08-107 章：崩了的帝國「起～迄」年
 
     /// <summary>每年年底呼叫一次；<paramref name="last"/>＝最後一年（不滿 10 年也取一次）。</summary>
     public void ObserveYearEnd(DemoObserverWorld world, int year, bool last)
@@ -182,9 +185,12 @@ public sealed class BalanceTracker
                         break;
                     case DemoSettlementEventKind.EmpireProclaimed: // 第 08-98 章
                         _current.Empires++;
+                        _empireSince[e.SettlementId] = year;
                         break;
                     case DemoSettlementEventKind.EmpireFell:
                         _current.EmpireFalls++;
+                        if (_empireSince.Remove(e.SettlementId, out var since)) // 第 08-107 章：帝國撐了幾年
+                            _empires.Add(string.Create(CultureInfo.InvariantCulture, $"{since}～{year}"));
                         break;
                     case DemoSettlementEventKind.VassalJoined when e.Cause.Contains("歸附霸主", StringComparison.Ordinal) || e.Cause.Contains("天下歸一", StringComparison.Ordinal):
                         _current.Submitted++;
@@ -231,6 +237,7 @@ public sealed class BalanceTracker
         _current.Grievances = string.Join(',', disloyal.SelectMany(f => f.Where(x => x.Value < 0).Select(x => Kind(x.Text)).Distinct())
             .GroupBy(k => k).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal).Take(4)
             .Select(g => string.Create(CultureInfo.InvariantCulture, $"{g.Key}{g.Count()}")));
+        _current.Fortune = world.Realms().EmpireHead is null ? -1 : world.Realms().EmpireFortune; // 第 08-107 章
         var faiths = world.Culture.Faith.Faiths.Where(f => f.ExtinctWeek == 0).ToList(); // 第 08-93 章
         _current.Faiths = faiths.Count;
         _current.HolySites = faiths.Select(f => f.HolySite).Distinct().Count();
@@ -265,6 +272,8 @@ public sealed class BalanceTracker
             Row("戰/征/聖戰", s => string.Create(CultureInfo.InvariantCulture, $"{s.Wars}/{s.Conquests}/{s.HolyWars}")), // 第 08-93 章
             Row("獨立/沒落", s => string.Create(CultureInfo.InvariantCulture, $"{s.Freed}/{s.Lapsed}")), // 第 08-104 章
             Row("下級/不忠", s => string.Create(CultureInfo.InvariantCulture, $"{s.Vassals}/{s.Disloyal}")), // 第 08-104 章
+            Row("國運", s => s.Fortune < 0 ? "-" : s.Fortune.ToString(CultureInfo.InvariantCulture)), // 第 08-107 章
+            $"帝國（稱帝～崩，年）{string.Join(',', _empires.Concat(_empireSince.Values.Select(y => string.Create(CultureInfo.InvariantCulture, $"{y}～"))))}",
             $"不忠原因（第 {_steps.Count * 10} 年）{(_steps.Count == 0 ? "" : _steps[^1].Grievances)}",
             Row("信仰/聖地/易手", s => string.Create(CultureInfo.InvariantCulture, $"{s.Faiths}/{s.HolySites}/{s.HolySwaps}")),
             Row("魔王/滅/佔", s => string.Create(CultureInfo.InvariantCulture, $"{s.DemonRose}/{s.DemonFell}/{s.DemonOccupied}")), // 第 08-96 章

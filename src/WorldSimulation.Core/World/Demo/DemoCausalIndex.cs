@@ -381,6 +381,9 @@ public sealed class DemoCausalIndex
             case DemoSettlementEventKind.EmpireProclaimed: // 第 08-98 章
             case DemoSettlementEventKind.EmpireFell:
                 return parent is null && e.Count is >= 0 and <= 100 ? null : "一統稱帝、帝國崩潰是根因，事件人數欄是國土 %";
+            case DemoSettlementEventKind.EmpireFortune: // 第 08-107 章
+                return parent is null && DemoUnification.UnpackFortune(e.Count) is { Fortune: >= 0 and <= DemoUnification.TempFortuneMax, Share: >= 0 and <= 100 }
+                    && e.Count >= 0 ? null : "帝國國運是根因，事件人數欄是國運 ×1000＋國土 %";
             case DemoSettlementEventKind.DemonRealmRose: // 第 08-96 章
             case DemoSettlementEventKind.DemonRealmFell:
             case DemoSettlementEventKind.DemonOccupied:
