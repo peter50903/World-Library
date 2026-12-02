@@ -59,7 +59,7 @@ public sealed record DemoAgeChange(int AfterWeek, DemoAge? Age);
 /// </summary>
 public static class DemoAges
 {
-    /// <summary>【TEMP】每個時代持續 30～60 年。</summary>
+    /// <summary>【TEMP】每個時代持續 30～60 年（第 08-108 章起不再使用，改成 <see cref="TempAgeYears"/>）。</summary>
     public const int TempMinYears = 30, TempMaxYears = 60;
 
     /// <summary>
