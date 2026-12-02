@@ -68,13 +68,16 @@ public static class DemoAges
     /// </summary>
     public const int TempAgeYears = 100;
 
-    /// <summary>【TEMP】烈日時代熱浪與野火的機率 ×3；黑暗時代地下城出現的機率 ×3、數量上限 ×2；混沌時代忠誠 −15。</summary>
-    public const int TempSunFirePercent = 300, TempDarkDungeonPercent = 300, TempDarkDungeonTargetPercent = 200, TempChaosLoyalty = -15;
+    /// <summary>
+    /// 【TEMP】烈日時代熱浪與野火的機率 ×2.5（第 08-108 章：時代拉長到一百年，原本 ×3）；黑暗時代地下城出現的機率 ×3、數量上限 ×2；混沌時代忠誠 −15。
+    /// </summary>
+    public const int TempSunFirePercent = 250, TempDarkDungeonPercent = 300, TempDarkDungeonTargetPercent = 200, TempChaosLoyalty = -15;
 
     /// <summary>
-    /// 【TEMP】第 08-95 章魔物時代：最早第幾年才會輪到；地下城出現機率 ×4、數量上限 ×2.5；怪物戰力等級 +1；獸潮機率 ×3（見 <see cref="DemoMonsters.SwarmPercent"/>）。
+    /// 【TEMP】第 08-95 章魔物時代：最早第幾年才會輪到；地下城出現機率 ×3.5、數量上限 ×2.25；怪物戰力等級 +1；獸潮機率 ×2.5（見 <see cref="DemoMonsters.SwarmPercent"/>）。
+    /// 第 08-108 章：時代拉長到一百年，原本 ×4、×2.5、×3。
     /// </summary>
-    public const int TempMonsterFirstYear = 60, TempMonsterDungeonPercent = 400, TempMonsterDungeonTargetPercent = 250, TempMonsterLevels = 1;
+    public const int TempMonsterFirstYear = 60, TempMonsterDungeonPercent = 350, TempMonsterDungeonTargetPercent = 225, TempMonsterLevels = 1;
 
     /// <summary>
     /// 【TEMP】第 08-98 章征服時代：最早第幾年才會輪到；地下城出現機率、數量上限、天災機率（含熱浪野火）各幾 %；食物來源 +幾 %；
@@ -88,11 +91,11 @@ public static class DemoAges
     /// 霜雪時代遠征與獸潮行軍週數 ×幾 %、南北幾 % 的列海面結冰；混沌時代派系不滿累積到行動的週數 ×幾 %；
     /// 奇蹟時代立下事蹟時，幾格內另一個沒有英雄的聚落也出一位英雄（一個聚落同時只能有一位英雄，所以加在鄰近的聚落）。
     /// </summary>
-    public const int TempSunFarmlandPercent = -20, TempSunHolyFervor = 15, TempFrostMarchPercent = 150, TempFrostIcePercent = 15,
+    public const int TempSunFarmlandPercent = -15, TempSunHolyFervor = 15, // 第 08-108 章：農田 −20%→−15% TempFrostMarchPercent = 150, TempFrostIcePercent = 15,
         TempChaosDiscontentPercent = 50, TempMiracleHeroReach = 6;
 
-    /// <summary>【TEMP】霜雪時代每個食物來源的產量 −25%；奇蹟時代研究 ×150%、士兵等級 +1。</summary>
-    public const int TempFrostSourcePercent = -25, TempMiracleResearchPercent = 150, TempMiracleSoldierLevels = 1;
+    /// <summary>【TEMP】霜雪時代每個食物來源的產量 −20%（第 08-108 章：時代拉長到一百年，原本 −25%）；奇蹟時代研究 ×150%、士兵等級 +1。</summary>
+    public const int TempFrostSourcePercent = -20, TempMiracleResearchPercent = 150, TempMiracleSoldierLevels = 1;
 
     private const string Namespace = "TEMP-AGE-v1";
 
