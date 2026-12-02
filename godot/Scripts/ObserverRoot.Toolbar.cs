@@ -422,7 +422,7 @@ public partial class ObserverRoot
         var row = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         var picker = new OptionButton { FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ExpandFill, TooltipText = "自動輪替或指定一個時代" };
         picker.AddThemeFontSizeOverride("font_size", 16);
-        picker.AddItem("自動輪替（每 30～60 年換一個時代）", 0);
+        picker.AddItem("自動輪替（每一百年抽一個時代，可能延續）", 0); // 第 08-108 章
         foreach (var age in Enum.GetValues<DemoAge>())
             picker.AddItem($"指定：{DemoAges.Name(age)}（{DemoAges.Description(age)}）", (int)age + 1);
         picker.Select(_world.AgeSetting is { } chosen ? (int)chosen + 1 : 0);

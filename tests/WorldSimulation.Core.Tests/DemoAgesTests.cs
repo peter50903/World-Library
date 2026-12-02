@@ -9,7 +9,7 @@ namespace WorldSimulation.Core.Tests;
 public sealed class DemoAgesTests
 {
     [Fact]
-    public void ScheduleStartsWithHopeNeverRepeatsAndCoversEveryYear()
+    public void ScheduleStartsWithHopeChangesEveryHundredYearsAndCoversEveryYear()
     {
         foreach (var seed in new ulong[] { 1, 2, 3, 42 })
         {
@@ -21,7 +21,8 @@ public sealed class DemoAgesTests
             for (var i = 0; i < spans.Count; i++)
             {
                 var years = spans[i].ToYear - spans[i].FromYear + 1;
-                Assert.InRange(years, DemoAges.TempMinYears, DemoAges.TempMaxYears);
+                // 第 08-108 章：每一百年抽一次，抽到同一個時代就合成一段（一百年的倍數）；相鄰兩段一定不同。
+                Assert.Equal(0, years % DemoAges.TempAgeYears);
                 if (i > 0)
                 {
                     Assert.Equal(spans[i - 1].ToYear + 1, spans[i].FromYear);
@@ -248,5 +249,17 @@ public sealed class DemoAgesTests
                 if ((r < rows || r >= map.Rows - rows) && map.GetCell(c, r) is { Terrain: DemoTerrain.Water, Sea: true })
                     Assert.Contains(new DemoCellRef(c, r), ice);
         Assert.Empty(DemoAges.Ice(DemoAge.Hope, map));
+    }
+
+    /// <summary>第 08-108 章：下一個時代可以重複（延續成兩百年以上）；延續中的時代，算到一半也知道它真正的結束年。</summary>
+    [Fact]
+    public void AnAgeCanRepeatAndItsEndIsKnownFromTheStart()
+    {
+        var long_ = Enumerable.Range(1, 60).Select(seed => (Seed: (ulong)seed, Span: DemoAges.Schedule(RngRegistry.Create((ulong)seed), 600)
+                .FirstOrDefault(s => s.ToYear - s.FromYear + 1 >= 2 * DemoAges.TempAgeYears)))
+            .First(x => x.Span is not null);
+        var whole = long_.Span!;
+        var early = DemoAges.Schedule(RngRegistry.Create(long_.Seed), whole.FromYear)[^1];
+        Assert.Equal(whole, early);
     }
 }

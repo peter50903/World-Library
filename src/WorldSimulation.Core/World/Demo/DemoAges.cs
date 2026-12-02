@@ -59,16 +59,25 @@ public sealed record DemoAgeChange(int AfterWeek, DemoAge? Age);
 /// </summary>
 public static class DemoAges
 {
-    /// <summary>【TEMP】每個時代持續 30～60 年。</summary>
+    /// <summary>【TEMP】每個時代持續 30～60 年（第 08-108 章起不再使用，改成 <see cref="TempAgeYears"/>）。</summary>
     public const int TempMinYears = 30, TempMaxYears = 60;
 
-    /// <summary>【TEMP】烈日時代熱浪與野火的機率 ×3；黑暗時代地下城出現的機率 ×3、數量上限 ×2；混沌時代忠誠 −15。</summary>
-    public const int TempSunFirePercent = 300, TempDarkDungeonPercent = 300, TempDarkDungeonTargetPercent = 200, TempChaosLoyalty = -15;
+    /// <summary>
+    /// 【TEMP】第 08-108 章（使用者 2026-12-02：「固定每一百年才重新抽選一個時代，下一個時代可以重複」）：每個時代幾年。
+    /// 抽到同一個時代就是延續（合成一段，例如兩百年的征服時代）。<see cref="TempMinYears"/>、<see cref="TempMaxYears"/> 不再使用。
+    /// </summary>
+    public const int TempAgeYears = 100;
 
     /// <summary>
-    /// 【TEMP】第 08-95 章魔物時代：最早第幾年才會輪到；地下城出現機率 ×4、數量上限 ×2.5；怪物戰力等級 +1；獸潮機率 ×3（見 <see cref="DemoMonsters.SwarmPercent"/>）。
+    /// 【TEMP】烈日時代熱浪與野火的機率 ×2.5（第 08-108 章：時代拉長到一百年，原本 ×3）；黑暗時代地下城出現的機率 ×3、數量上限 ×2；混沌時代忠誠 −15。
     /// </summary>
-    public const int TempMonsterFirstYear = 60, TempMonsterDungeonPercent = 400, TempMonsterDungeonTargetPercent = 250, TempMonsterLevels = 1;
+    public const int TempSunFirePercent = 250, TempDarkDungeonPercent = 300, TempDarkDungeonTargetPercent = 200, TempChaosLoyalty = -15;
+
+    /// <summary>
+    /// 【TEMP】第 08-95 章魔物時代：最早第幾年才會輪到；地下城出現機率 ×3.5、數量上限 ×2.25；怪物戰力等級 +1；獸潮機率 ×2.5（見 <see cref="DemoMonsters.SwarmPercent"/>）。
+    /// 第 08-108 章：時代拉長到一百年，原本 ×4、×2.5、×3。
+    /// </summary>
+    public const int TempMonsterFirstYear = 60, TempMonsterDungeonPercent = 350, TempMonsterDungeonTargetPercent = 225, TempMonsterLevels = 1;
 
     /// <summary>
     /// 【TEMP】第 08-98 章征服時代：最早第幾年才會輪到；地下城出現機率、數量上限、天災機率（含熱浪野火）各幾 %；食物來源 +幾 %；
@@ -82,11 +91,11 @@ public static class DemoAges
     /// 霜雪時代遠征與獸潮行軍週數 ×幾 %、南北幾 % 的列海面結冰；混沌時代派系不滿累積到行動的週數 ×幾 %；
     /// 奇蹟時代立下事蹟時，幾格內另一個沒有英雄的聚落也出一位英雄（一個聚落同時只能有一位英雄，所以加在鄰近的聚落）。
     /// </summary>
-    public const int TempSunFarmlandPercent = -20, TempSunHolyFervor = 15, TempFrostMarchPercent = 150, TempFrostIcePercent = 15,
+    public const int TempSunFarmlandPercent = -15, TempSunHolyFervor = 15, TempFrostMarchPercent = 150, TempFrostIcePercent = 15, // 第 08-108 章：農田 −20%→−15%
         TempChaosDiscontentPercent = 50, TempMiracleHeroReach = 6;
 
-    /// <summary>【TEMP】霜雪時代每個食物來源的產量 −25%；奇蹟時代研究 ×150%、士兵等級 +1。</summary>
-    public const int TempFrostSourcePercent = -25, TempMiracleResearchPercent = 150, TempMiracleSoldierLevels = 1;
+    /// <summary>【TEMP】霜雪時代每個食物來源的產量 −20%（第 08-108 章：時代拉長到一百年，原本 −25%）；奇蹟時代研究 ×150%、士兵等級 +1。</summary>
+    public const int TempFrostSourcePercent = -20, TempMiracleResearchPercent = 150, TempMiracleSoldierLevels = 1;
 
     private const string Namespace = "TEMP-AGE-v1";
 
@@ -113,16 +122,23 @@ public static class DemoAges
         var all = Enum.GetValues<DemoAge>();
         var age = DemoAge.Hope;
         var from = 1;
-        for (var index = 0; spans.Count == 0 || from <= untilYear; index++)
+        for (var index = 0; ; index++)
         {
-            var years = TempMinYears + (int)(Draw(rng, index, 0) % (ulong)(TempMaxYears - TempMinYears + 1));
-            spans.Add(new DemoAgeSpan(age, from, from + years - 1));
-            from += years;
+            // 第 08-108 章：每一百年抽一次；抽到同一個時代就延續（合成一段）。
+            if (spans.Count > 0 && spans[^1].Age == age)
+                spans[^1] = new DemoAgeSpan(age, spans[^1].FromYear, from + TempAgeYears - 1);
+            else
+                spans.Add(new DemoAgeSpan(age, from, from + TempAgeYears - 1));
+            from += TempAgeYears;
             // 第 08-95 章：魔物時代最早第 TempMonsterFirstYear 年才會輪到（開拓期不讓怪物壓垮人類）。
             // 第 08-98 章：征服時代最早第 TempConquestFirstYear 年（王國大多已經成立）。
-            var options = all.Where(a => a != age && (a != DemoAge.Monster || from >= TempMonsterFirstYear)
+            var options = all.Where(a => (a != DemoAge.Monster || from >= TempMonsterFirstYear)
                 && (a != DemoAge.Conquest || from >= TempConquestFirstYear)).ToArray();
-            age = options[(int)(Draw(rng, index, 1) % (ulong)options.Length)];
+            var next = options[(int)(Draw(rng, index, 1) % (ulong)options.Length)];
+            // 算到 untilYear 為止；最後一段如果下一個百年還是同一個時代，要先接上，時代的結束年才對（征服時代的期限要用）。
+            if (from > untilYear && next != age)
+                break;
+            age = next;
         }
         return spans;
     }
