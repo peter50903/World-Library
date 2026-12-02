@@ -26,10 +26,10 @@ public static class DemoUnification
     /// <summary>
     /// 【TEMP】第 08-107 章（使用者 2026-12-02 同意：帝國國運——有的帝國時代一結束就崩，有的撐過好幾個時代、幾百年）：
     /// 稱帝時的國運（時代將盡才勉強一統＝下限，離時代結束還有 <see cref="TempFinalYears"/> 年以上就一統＝上限）；
-    /// 每年的變動：歲月消磨、皇帝公正、皇帝身負天命、皇帝暴虐、新君即位、國土每增減 1%。
+    /// 每年的變動：歲月消磨、皇帝公正、皇帝身負天命、皇帝暴虐、新君即位、國土每增減 1%；國運到幾以上帝國穩住（下級扣分只剩 25%）。
     /// </summary>
-    public const int TempFortuneMax = 100, TempFortuneFloor = 40, TempFortuneDecay = -2, TempFortuneJust = 3, TempFortuneChosen = 3,
-        TempFortuneCruel = -3, TempFortuneNewReign = -15, TempFortunePerShare = 1;
+    public const int TempFortuneMax = 100, TempFortuneFloor = 40, TempFortuneDecay = -1, TempFortuneJust = 3, TempFortuneChosen = 3,
+        TempFortuneCruel = -3, TempFortuneNewReign = -15, TempFortunePerShare = 1, TempFortuneSteady = 50;
 
     /// <summary>第 08-107 章：國運事件的人數欄＝國運 ×1000＋國土 %。</summary>
     public static long PackFortune(int fortune, int share) => fortune * 1000L + Math.Clamp(share, 0, 100);
@@ -44,8 +44,12 @@ public static class DemoUnification
     public static int StartFortune(int weeksBeforeDeadline)
         => TempFortuneFloor + (TempFortuneMax - TempFortuneFloor) * Math.Clamp(weeksBeforeDeadline, 0, TempFinalYears * WeeksPerYear) / (TempFinalYears * WeeksPerYear);
 
-    /// <summary>第 08-107 章：帝國下級的忠誠扣分乘幾 %（國運 100＝25%，跟征服時代一樣；國運 0＝100%，跟平常一樣）。</summary>
-    public static int PenaltyPercent(int fortune) => 100 - 75 * Math.Clamp(fortune, 0, TempFortuneMax) / TempFortuneMax;
+    /// <summary>
+    /// 第 08-107 章：帝國下級的忠誠扣分乘幾 %——國運 <see cref="TempFortuneSteady"/> 以上＝25%（跟征服時代一樣，帝國穩住）；
+    /// 以下越低越接近 100%（國運 0＝跟平常一樣）。第一版照國運直線換算，國運 70 時扣分還有 47%，時代一結束 3～7 年就崩，改成鼎盛、穩固都撐得住。
+    /// </summary>
+    public static int PenaltyPercent(int fortune)
+        => fortune >= TempFortuneSteady ? 25 : 100 - 75 * Math.Clamp(fortune, 0, TempFortuneSteady) / TempFortuneSteady;
 
     /// <summary>第 08-107 章：一年的國運變動（各項與數值；<paramref name="newReign"/>＝這一年換了皇帝）。</summary>
     public static IReadOnlyList<(string Text, int Value)> FortuneChanges(DemoTrait emperor, bool newReign, int shareChange)
