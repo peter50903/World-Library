@@ -76,7 +76,14 @@ public sealed class DemoAgesTests
         fold.Apply(new DemoSettlementEvent(1, TimeSpan.Zero, b, "", DemoSettlementEventKind.VassalJoined, a, ""));
         var calm = new DemoRealmContext(world.Sites, _ => 50, _ => 1, _ => null, _ => DemoSettlementTier.Village, _ => false);
         var chaos = calm with { AgeOfWeek = _ => DemoAge.Chaos };
-        Assert.Equal(DemoRealms.LoyaltyValue(b, a, 100, fold, calm) + DemoAges.TempChaosLoyalty, DemoRealms.LoyaltyValue(b, a, 100, fold, chaos));
+        // 第 08-106 章：混沌時代各項扣分 ×150%（再加時代本身的 −15）；征服時代各項扣分只剩 25%。
+        var calmFactors = DemoRealms.Loyalty(b, a, 100, fold, calm);
+        Assert.Contains(calmFactors, f => f.Value < 0);
+        int Scaled(int percent) => calmFactors.Sum(f => f.Value < 0 ? f.Value * percent / 100 : f.Value);
+        Assert.Equal(Scaled(DemoAges.TempChaosPenaltyPercent) + DemoAges.TempChaosLoyalty, DemoRealms.LoyaltyValue(b, a, 100, fold, chaos));
+        Assert.Equal(Scaled(DemoAges.TempConquestPenaltyPercent), DemoRealms.LoyaltyValue(b, a, 100, fold, calm with { AgeOfWeek = _ => DemoAge.Conquest }));
+        Assert.True(DemoRealms.LoyaltyValue(b, a, 100, fold, calm with { AgeOfWeek = _ => DemoAge.Conquest }) > DemoRealms.LoyaltyValue(b, a, 100, fold, calm));
+        Assert.Equal(100, DemoAges.LoyaltyPenaltyPercent(DemoAge.Hope));
         Assert.Contains(DemoRealms.Loyalty(b, a, 100, fold, chaos), f => f.Text == "混沌時代" && f.Value == DemoAges.TempChaosLoyalty);
         Assert.Equal(DemoRealms.LoyaltyValue(b, a, 100, fold, calm), DemoRealms.LoyaltyValue(b, a, 100, fold, calm with { AgeOfWeek = _ => DemoAge.Sun }));
     }
