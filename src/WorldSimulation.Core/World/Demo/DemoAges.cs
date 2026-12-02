@@ -59,7 +59,7 @@ public sealed record DemoAgeChange(int AfterWeek, DemoAge? Age);
 /// </summary>
 public static class DemoAges
 {
-    /// <summary>【TEMP】每個時代持續 30～60 年。</summary>
+    /// <summary>【TEMP】每個時代持續 30～60 年（第 08-108 章起不再使用，改成 <see cref="TempAgeYears"/>）。</summary>
     public const int TempMinYears = 30, TempMaxYears = 60;
 
     /// <summary>
@@ -91,7 +91,7 @@ public static class DemoAges
     /// 霜雪時代遠征與獸潮行軍週數 ×幾 %、南北幾 % 的列海面結冰；混沌時代派系不滿累積到行動的週數 ×幾 %；
     /// 奇蹟時代立下事蹟時，幾格內另一個沒有英雄的聚落也出一位英雄（一個聚落同時只能有一位英雄，所以加在鄰近的聚落）。
     /// </summary>
-    public const int TempSunFarmlandPercent = -15, TempSunHolyFervor = 15, // 第 08-108 章：農田 −20%→−15% TempFrostMarchPercent = 150, TempFrostIcePercent = 15,
+    public const int TempSunFarmlandPercent = -15, TempSunHolyFervor = 15, TempFrostMarchPercent = 150, TempFrostIcePercent = 15, // 第 08-108 章：農田 −20%→−15%
         TempChaosDiscontentPercent = 50, TempMiracleHeroReach = 6;
 
     /// <summary>【TEMP】霜雪時代每個食物來源的產量 −20%（第 08-108 章：時代拉長到一百年，原本 −25%）；奇蹟時代研究 ×150%、士兵等級 +1。</summary>
