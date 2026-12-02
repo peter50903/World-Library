@@ -29,7 +29,8 @@ public static class DemoUnification
     /// 每年的變動：歲月消磨、皇帝公正、皇帝身負天命、皇帝暴虐、新君即位、國土每增減 1%；國運到幾以上帝國穩住（下級扣分只剩 25%）。
     /// </summary>
     public const int TempFortuneMax = 100, TempFortuneFloor = 40, TempFortuneDecay = -1, TempFortuneJust = 3, TempFortuneChosen = 3,
-        TempFortuneCruel = -3, TempFortuneNewReign = -15, TempFortunePerShare = 1, TempFortuneSteady = 50, TempFortuneLoyaltyPercent = 50;
+        TempFortuneCruel = -3, TempFortuneNewReign = -15, TempFortunePerShare = 1, TempFortuneSteady = 50, TempFortuneLoyaltyPercent = 50,
+        TempFortunePeak = 75; // 第 08-107a 章：盛極而衰——國運高於這個才有歲月消磨
 
     /// <summary>
     /// 第 08-107 章：帝國的下級另外加的忠誠「帝國國運」＝國運 × <see cref="TempFortuneLoyaltyPercent"/>%（國運 100＝+50）。
@@ -57,10 +58,16 @@ public static class DemoUnification
     public static int PenaltyPercent(int fortune)
         => fortune >= TempFortuneSteady ? 25 : 100 - 75 * Math.Clamp(fortune, 0, TempFortuneSteady) / TempFortuneSteady;
 
-    /// <summary>第 08-107 章：一年的國運變動（各項與數值；<paramref name="newReign"/>＝這一年換了皇帝）。</summary>
-    public static IReadOnlyList<(string Text, int Value)> FortuneChanges(DemoTrait emperor, bool newReign, int shareChange)
+    /// <summary>
+    /// 第 08-107 章：一年的國運變動（各項與數值；<paramref name="newReign"/>＝這一年換了皇帝）。
+    /// 第 08-107a 章：盛極而衰——只有國運高於 <see cref="TempFortunePeak"/>（鼎盛）才有歲月消磨；穩固的帝國不會自己變弱，
+    /// 要靠換皇帝、暴君、丟地才會動搖（三百年長跑：每年都消磨時，時代結束後多數只撐 8～21 年，沒有撐上百年的）。
+    /// </summary>
+    public static IReadOnlyList<(string Text, int Value)> FortuneChanges(DemoTrait emperor, bool newReign, int shareChange, int fortune = TempFortuneMax)
     {
-        var list = new List<(string, int)> { ("歲月消磨", TempFortuneDecay) };
+        var list = new List<(string, int)>();
+        if (fortune > TempFortunePeak)
+            list.Add(("盛極而衰", TempFortuneDecay));
         if ((emperor & DemoTrait.Just) != 0)
             list.Add(("皇帝公正", TempFortuneJust));
         if ((emperor & DemoTrait.Chosen) != 0)
@@ -151,10 +158,11 @@ public static class DemoUnification
             {
                 var reign = fold.ReignWeek(emperor);
                 var changes = FortuneChanges(rulerTraits?.Invoke(emperor) ?? DemoTrait.None,
-                    reign is { } r && r > week - WeeksPerYear && r > fold.EmpireWeek, share - fold.EmpireShare);
+                    reign is { } r && r > week - WeeksPerYear && r > fold.EmpireWeek, share - fold.EmpireShare, fold.EmpireFortune);
                 var next = Math.Clamp(fold.EmpireFortune + changes.Sum(c => c.Value), 0, TempFortuneMax);
-                Add(emperor, DemoSettlementEventKind.EmpireFortune, PackFortune(next, share),
-                    $"{Name(emperor)}帝國國運 {next}（{FortuneTier(next)}；{string.Join("、", changes.Select(c => $"{c.Text} {(c.Value > 0 ? "+" : "")}{c.Value}"))}）");
+                if (changes.Count > 0) // 第 08-107a 章：沒有任何變動（穩固、皇帝平庸、國土沒變）就不記
+                    Add(emperor, DemoSettlementEventKind.EmpireFortune, PackFortune(next, share),
+                        $"{Name(emperor)}帝國國運 {next}（{FortuneTier(next)}；{string.Join("、", changes.Select(c => $"{c.Text} {(c.Value > 0 ? "+" : "")}{c.Value}"))}）");
             }
         }
         if (span.Age != DemoAge.Conquest || Hegemon(lands) is not { } hegemon || !alive(hegemon))

@@ -107,6 +107,8 @@ public sealed class DemoUnificationTests
         Assert.Equal(100, DemoUnification.PenaltyPercent(0));
         Assert.Equal((72, 85), DemoUnification.UnpackFortune(DemoUnification.PackFortune(72, 85)));
         Assert.Equal(DemoUnification.TempFortuneDecay, DemoUnification.FortuneChanges(DemoTrait.None, false, 0).Sum(c => c.Value));
+        // 第 08-107a 章：穩固的帝國不會自己變弱。
+        Assert.Empty(DemoUnification.FortuneChanges(DemoTrait.None, false, 0, DemoUnification.TempFortunePeak));
         Assert.True(DemoUnification.FortuneChanges(DemoTrait.Just, false, 0).Sum(c => c.Value) > 0);
         Assert.True(DemoUnification.FortuneChanges(DemoTrait.Cruel, true, -5).Sum(c => c.Value) < DemoUnification.TempFortuneNewReign);
 
