@@ -102,6 +102,8 @@ public sealed class DemoUnificationTests
         Assert.Equal(DemoUnification.TempFortuneMax, DemoUnification.StartFortune(52 * DemoUnification.TempFinalYears));
         Assert.Equal(DemoUnification.TempFortuneMax, DemoUnification.StartFortune(52 * 30));
         Assert.Equal(25, DemoUnification.PenaltyPercent(100));
+        Assert.Equal(25, DemoUnification.PenaltyPercent(DemoUnification.TempFortuneSteady));
+        Assert.Equal(63, DemoUnification.PenaltyPercent(DemoUnification.TempFortuneSteady / 2));
         Assert.Equal(100, DemoUnification.PenaltyPercent(0));
         Assert.Equal((72, 85), DemoUnification.UnpackFortune(DemoUnification.PackFortune(72, 85)));
         Assert.Equal(DemoUnification.TempFortuneDecay, DemoUnification.FortuneChanges(DemoTrait.None, false, 0).Sum(c => c.Value));
