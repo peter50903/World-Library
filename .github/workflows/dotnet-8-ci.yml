@@ -298,7 +298,7 @@ jobs:
           for f in /tmp/balance-wide-a.txt /tmp/balance-wide-b.txt /tmp/balance-wide-c.txt /tmp/balance-large-d.txt; do
             while IFS= read -r line; do
               [ -n "$line" ] || continue
-              echo "::notice title=人類與怪物消長 $(basename "$f" .txt)::$(printf '%s' "$line" | tr '｜' '\n' | grep -E '^(種子|最大%|國運|帝國|時代 |獨立)' | paste -sd'｜' | sed 's/%/%25/g;s/\r/%0D/g' | cut -c1-3900)"
+              echo "::notice title=人類與怪物消長 $(basename "$f" .txt)::$(printf '%s' "$line" | sed 's/｜/\n/g' | grep -E '^(種子|最大%|國運|帝國|時代 |獨立)' | sed ':a;N;$!ba;s/\n/｜/g' | sed 's/%/%25/g;s/\r/%0D/g' | cut -c1-3900)"
             done < "$f"
           done
 
