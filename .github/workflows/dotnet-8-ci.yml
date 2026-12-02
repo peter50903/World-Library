@@ -293,9 +293,9 @@ jobs:
           # 小地圖 6 個種子一百年、中地圖 1 個種子一百年、大地圖 1 個種子六十年（一百年超過時限）。每行一個種子，每欄是每 10 年的數字。
           # 第 08-96、08-98 章：小地圖第二組（4,5,42）指定第 61～90 年是某個時代（看那個時代的效果；第一組是平常的輪替）。正在調的時代放這裡。
           run() { timeout 5400 dotnet run --project src/WorldSimulation.ObserverCli --configuration Release --no-build -- --balance --seeds "$2" --years "$4" --map "$1" ${5:+--age "$5"} > "/tmp/balance-$1-$3.txt" 2>&1 || echo "（未完成）" >> "/tmp/balance-$1-$3.txt"; }
-          run wide 1,2 a 300 conquest:60-90 & run wide 3,4 b 300 conquest:60-90 & run wide 5,42 c 300 conquest:60-90 & run large 1 d 200 conquest:60-90 & wait # 【實驗，不合併】
+          run wide 1,2 a 300 conquest:60-90 & run wide 3,4 b 300 conquest:60-90 & run wide 5,42 c 300 conquest:60-90 & wait # 【實驗，不合併】
           # 第 08-96 章：每個種子一則（一則太長會被丟掉；這一步最多 8 則）。
-          for f in /tmp/balance-wide-a.txt /tmp/balance-wide-b.txt /tmp/balance-wide-c.txt /tmp/balance-large-d.txt; do
+          for f in /tmp/balance-wide-a.txt /tmp/balance-wide-b.txt /tmp/balance-wide-c.txt; do
             while IFS= read -r line; do
               [ -n "$line" ] || continue
               echo "::notice title=人類與怪物消長 $(basename "$f" .txt)::$(printf '%s' "$line" | sed 's/｜/\n/g' | grep -E '^(種子|最大%|國運|帝國|時代 |獨立)' | sed ':a;N;$!ba;s/\n/｜/g' | sed 's/%/%25/g;s/\r/%0D/g' | cut -c1-3900)"
