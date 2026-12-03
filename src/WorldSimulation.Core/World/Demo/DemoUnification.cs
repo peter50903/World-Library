@@ -30,7 +30,8 @@ public static class DemoUnification
     /// </summary>
     public const int TempFortuneMax = 100, TempFortuneFloor = 40, TempFortuneDecay = -1, TempFortuneJust = 3, TempFortuneChosen = 3,
         TempFortuneCruel = -3, TempFortuneNewReign = -15, TempFortunePerShare = 1, TempFortuneSteady = 50, TempFortuneLoyaltyPercent = 80,
-        TempFortunePeak = 75; // 第 08-107a 章：盛極而衰——國運高於這個才有歲月消磨
+        TempFortunePeak = 75, // 第 08-107a 章：盛極而衰——國運高於這個才有歲月消磨
+        TempFortuneHeir = -5, TempFortunePeace = 1; // 第 08-107b 章：同一王朝傳位只扣這麼多（篡位照舊 TempFortuneNewReign）；太平的一年回升
 
     /// <summary>
     /// 第 08-107 章：帝國的下級另外加的忠誠「帝國國運」＝國運 × <see cref="TempFortuneLoyaltyPercent"/>%（國運 100＝+80）。
@@ -64,7 +65,12 @@ public static class DemoUnification
     /// 第 08-107a 章：盛極而衰——只有國運高於 <see cref="TempFortunePeak"/>（鼎盛）才有歲月消磨；穩固的帝國不會自己變弱，
     /// 要靠換皇帝、暴君、丟地才會動搖（三百年長跑：每年都消磨時，時代結束後多數只撐 8～21 年，沒有撐上百年的）。
     /// </summary>
-    public static IReadOnlyList<(string Text, int Value)> FortuneChanges(DemoTrait emperor, bool newReign, int shareChange, int fortune = TempFortuneMax)
+    /// <remarks>
+    /// 第 08-107b 章（使用者 2026-12-03：「照你推薦的繼續製作」）：同一王朝傳位只 −5，篡位、改朝換代才 −15；
+    /// 國運不到鼎盛時，沒有叛亂、內戰也沒丟地的一年「天下太平」+1（三百年長跑：征服時代一百年裡國運常被繼位扣光，時代一結束就崩）。
+    /// </remarks>
+    public static IReadOnlyList<(string Text, int Value)> FortuneChanges(DemoTrait emperor, bool newReign, int shareChange, int fortune = TempFortuneMax,
+        bool usurped = false, bool peaceful = false)
     {
         var list = new List<(string, int)>();
         if (fortune > TempFortunePeak)
@@ -76,7 +82,9 @@ public static class DemoUnification
         if ((emperor & DemoTrait.Cruel) != 0)
             list.Add(("皇帝暴虐", TempFortuneCruel));
         if (newReign)
-            list.Add(("新君即位", TempFortuneNewReign));
+            list.Add(usurped ? ("篡位，改朝換代", TempFortuneNewReign) : ("新君即位", TempFortuneHeir));
+        if (peaceful && shareChange >= 0 && fortune < TempFortunePeak)
+            list.Add(("天下太平", TempFortunePeace));
         if (shareChange != 0)
             list.Add((shareChange > 0 ? $"國土 +{shareChange}%" : $"國土 {shareChange}%", shareChange * TempFortunePerShare));
         return list;
@@ -158,8 +166,11 @@ public static class DemoUnification
             if (week > fold.EmpireWeek && (week - fold.EmpireWeek) % WeeksPerYear == 0)
             {
                 var reign = fold.ReignWeek(emperor);
+                var usurp = fold.UsurpedWeek(emperor);
                 var changes = FortuneChanges(rulerTraits?.Invoke(emperor) ?? DemoTrait.None,
-                    reign is { } r && r > week - WeeksPerYear && r > fold.EmpireWeek, share - fold.EmpireShare, fold.EmpireFortune);
+                    reign is { } r && r > week - WeeksPerYear && r > fold.EmpireWeek, share - fold.EmpireShare, fold.EmpireFortune,
+                    usurp is { } u && u > week - WeeksPerYear && u > fold.EmpireWeek, // 第 08-107b 章：篡位才算改朝換代
+                    !fold.Struggles.Values.Any(s => DemoRealms.Top(s.LiegeId, fold.Liege) == emperor)); // 第 08-107b 章：帝國裡沒有叛亂、內戰
                 var next = Math.Clamp(fold.EmpireFortune + changes.Sum(c => c.Value), 0, TempFortuneMax);
                 if (changes.Count > 0) // 第 08-107a 章：沒有任何變動（穩固、皇帝平庸、國土沒變）就不記
                     Add(emperor, DemoSettlementEventKind.EmpireFortune, PackFortune(next, share),

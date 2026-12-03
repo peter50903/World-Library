@@ -110,7 +110,13 @@ public sealed class DemoUnificationTests
         // 第 08-107a 章：穩固的帝國不會自己變弱。
         Assert.Empty(DemoUnification.FortuneChanges(DemoTrait.None, false, 0, DemoUnification.TempFortunePeak));
         Assert.True(DemoUnification.FortuneChanges(DemoTrait.Just, false, 0).Sum(c => c.Value) > 0);
-        Assert.True(DemoUnification.FortuneChanges(DemoTrait.Cruel, true, -5).Sum(c => c.Value) < DemoUnification.TempFortuneNewReign);
+        Assert.True(DemoUnification.FortuneChanges(DemoTrait.Cruel, true, -5, usurped: true).Sum(c => c.Value) < DemoUnification.TempFortuneNewReign);
+        // 第 08-107b 章：同一王朝傳位只扣一點；國運不到鼎盛時，太平的一年回升，丟地就不算太平。
+        Assert.Equal(DemoUnification.TempFortuneHeir, DemoUnification.FortuneChanges(DemoTrait.None, true, 0, 60).Sum(c => c.Value));
+        Assert.Equal(DemoUnification.TempFortuneNewReign, DemoUnification.FortuneChanges(DemoTrait.None, true, 0, 60, usurped: true).Sum(c => c.Value));
+        Assert.Equal(DemoUnification.TempFortunePeace, DemoUnification.FortuneChanges(DemoTrait.None, false, 0, 60, peaceful: true).Sum(c => c.Value));
+        Assert.Equal(-2, DemoUnification.FortuneChanges(DemoTrait.None, false, -2, 60, peaceful: true).Sum(c => c.Value));
+        Assert.DoesNotContain(DemoUnification.FortuneChanges(DemoTrait.None, false, 0, DemoUnification.TempFortunePeak, peaceful: true), c => c.Text == "天下太平");
 
         // 每滿一年結算一次：暴虐的皇帝、國土沒變。
         var (world, heads, territory) = Setup(new[] { 9, 1 });
