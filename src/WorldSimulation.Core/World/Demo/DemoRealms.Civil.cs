@@ -23,6 +23,7 @@ public static partial class DemoRealms
         private readonly Dictionary<int, int> _crown = new();
         private readonly Dictionary<int, int> _reignWeek = new();
         private readonly Dictionary<int, int> _backedUntil = new();
+        private readonly Dictionary<int, int> _usurpedWeek = new(); // 第 08-107b 章：最近一次篡位（改朝換代）的週
 
         /// <summary>王座所在的聚落（預設是勢力頂層；新王朝的聚落離開勢力時回到頂層）。</summary>
         public int Seat(int top)
@@ -30,6 +31,9 @@ public static partial class DemoRealms
 
         /// <summary>現任國王即位的週（沒有紀錄回傳 null）。</summary>
         public int? ReignWeek(int top) => _reignWeek.TryGetValue(top, out var w) ? w : null;
+
+        /// <summary>第 08-107b 章：最近一次篡位（王座換到別的聚落、改朝換代）的週（沒有回傳 null）。</summary>
+        public int? UsurpedWeek(int top) => _usurpedWeek.TryGetValue(top, out var w) ? w : null;
 
         /// <summary>擁立了現任國王（<see cref="TempBackedWeeks"/> 週內）。</summary>
         public bool Backed(int settlementId, int week) => _backedUntil.TryGetValue(settlementId, out var until) && week < until;
@@ -54,6 +58,7 @@ public static partial class DemoRealms
                     _struggles.Remove(id);
                     _crown[liege] = id;
                     _reignWeek[liege] = e.Week;
+                    _usurpedWeek[liege] = e.Week;
                     break;
             }
         }
