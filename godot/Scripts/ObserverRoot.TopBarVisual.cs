@@ -16,6 +16,12 @@ public partial class ObserverRoot
 
     private PanelContainer? _eraBadge;
     private DemoAge? _eraBadgeAge;
+
+    /// <summary>第 08-111 章：時代徽章裡的進度細條與「還有幾年」。</summary>
+    private ProgressBar? _ageBar;
+    private Label? _ageLeft;
+    private int _ageLeftWeek = -1;
+    private object? _ageLeftWorld;
     private readonly Dictionary<string, (Label Number, Label Delta, Control Box)> _topParts = new();
     private readonly Dictionary<string, SortedDictionary<int, long>> _topHistory = new();
 
@@ -48,7 +54,23 @@ public partial class ObserverRoot
             });
         _topWorld.AddThemeColorOverride("font_color", new Color(1f, 0.95f, 0.82f));
         _topWorld.MouseFilter = MouseFilterEnum.Ignore;
-        inner.AddChild(_topWorld);
+        // 第 08-111 章：名字下面一條細細的進度條（這個時代過了多少），右邊小字「還有 N 年」。
+        var nameColumn = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        nameColumn.AddThemeConstantOverride("separation", 0);
+        nameColumn.AddChild(_topWorld);
+        _ageBar = new ProgressBar
+        {
+            ShowPercentage = false, MinValue = 0, MaxValue = 100, CustomMinimumSize = new Vector2(0, 4),
+            MouseFilter = MouseFilterEnum.Ignore
+        };
+        _ageBar.AddThemeStyleboxOverride("background", ArtAssets.Track(new StyleBoxFlat { BgColor = new Color(0f, 0f, 0f, 0.35f) }));
+        _ageBar.AddThemeStyleboxOverride("fill", ArtAssets.Track(new StyleBoxFlat { BgColor = new Color(1f, 0.86f, 0.45f) }));
+        nameColumn.AddChild(_ageBar);
+        inner.AddChild(nameColumn);
+        _ageLeft = new Label { VerticalAlignment = VerticalAlignment.Center, MouseFilter = MouseFilterEnum.Ignore };
+        _ageLeft.AddThemeFontSizeOverride("font_size", 12);
+        _ageLeft.AddThemeColorOverride("font_color", new Color(1f, 0.90f, 0.70f, 0.9f));
+        inner.AddChild(_ageLeft);
         _eraBadge.AddChild(inner);
         row.AddChild(_eraBadge);
         row.MoveChild(_eraBadge, at);
@@ -100,7 +122,8 @@ public partial class ObserverRoot
             ContentMarginLeft = 8, ContentMarginRight = 10, ContentMarginTop = 2, ContentMarginBottom = 2
             }));
         }
-        _eraBadge.TooltipText = _eraBar.TooltipText.Length > 0 ? $"{DemoAges.Name(age)}\n{_eraBar.TooltipText}" : DemoAges.Name(age);
+        var ageLine = RefreshAgeLeft();
+        _eraBadge.TooltipText = _eraBar.TooltipText.Length > 0 ? $"{ageLine}\n\n{_eraBar.TooltipText}" : ageLine;
         var week = _world.CommittedWeeks;
         var values = new Dictionary<string, long>
         {
@@ -132,5 +155,41 @@ public partial class ObserverRoot
                 box.TooltipText = past is null ? $"{number.Text}（滿一年後顯示增減）" : $"{number.Text}（跟一年前一樣）";
             }
         }
+    }
+
+    private string _ageLine = "";
+
+    /// <summary>
+    /// 第 08-111 章：時代徽章的進度條與「還有 N 年」（每週算一次）；回傳滑鼠提示的第一段。
+    /// 指定而不再輪替的時代不畫進度條，寫「指定」。
+    /// </summary>
+    private string RefreshAgeLeft()
+    {
+        if (_ageBar is null || _ageLeft is null)
+            return DemoAges.Name(_world.Age);
+        if (_ageLeftWeek == _world.CommittedWeeks && ReferenceEquals(_ageLeftWorld, _world))
+            return _ageLine;
+        _ageLeftWeek = _world.CommittedWeeks;
+        _ageLeftWorld = _world;
+        var spans = _world.Ages();
+        if (spans.Count == 0)
+            return _ageLine = DemoAges.Name(_world.Age);
+        var now = _world.CommittedWeeks;
+        var span = spans.LastOrDefault(x => x.FromWeek <= Math.Max(1, now)) ?? spans[^1];
+        var name = DemoAges.Name(span.Age);
+        if (span.ToWeek == DemoAges.Forever)
+        {
+            _ageBar.Visible = false;
+            _ageLeft.Text = "指定";
+            return _ageLine = $"{name}——{DemoAges.Description(span.Age)}\n第 {span.FromYear} 年起，已指定，不會再輪替。";
+        }
+        var length = Math.Max(1, span.ToWeek - span.FromWeek + 1);
+        var passed = Math.Clamp(now - span.FromWeek + 1, 0, length);
+        var yearsLeft = Math.Max(0, (span.ToWeek - now + 51) / 52);
+        _ageBar.Visible = true;
+        _ageBar.Value = 100.0 * passed / length;
+        _ageLeft.Text = yearsLeft > 0 ? $"{yearsLeft} 年" : "將盡";
+        return _ageLine = $"{name}——{DemoAges.Description(span.Age)}\n第 {span.FromYear}～{span.ToYear} 年，還有 {yearsLeft} 年；"
+                          + "之後每一百年抽一個時代（可能延續）。";
     }
 }
