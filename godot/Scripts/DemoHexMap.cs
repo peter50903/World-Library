@@ -397,15 +397,42 @@ public partial class DemoHexMap : Control
     /// </summary>
     public (float Left, float Top, float Right, float Bottom) ViewInsets { get; set; }
 
-    /// <summary>第 08-110 章：沒有被介面蓋住的區域的中心。</summary>
-    private Vector2 VisibleCenter => new(
-        (ViewInsets.Left + Size.X - ViewInsets.Right) * 0.5f,
-        (ViewInsets.Top + Size.Y - ViewInsets.Bottom) * 0.5f);
+    /// <summary>【TEMP】第 08-110 章：介面蓋住超過這個比例（地圖還沒排好、視窗太小）就不扣，照整個畫面算。</summary>
+    private const float TempMaxInsetShare = 0.6f;
 
-    /// <summary>第 08-110 章：沒有被介面蓋住的區域的大小（至少 160 像素，避免視窗太小時除以零）。</summary>
-    private Vector2 VisibleSize => new(
-        Math.Max(160f, Size.X - ViewInsets.Left - ViewInsets.Right),
-        Math.Max(160f, Size.Y - ViewInsets.Top - ViewInsets.Bottom));
+    /// <summary>第 08-110 章：實際採用的四邊（左右、上下各自超過 <see cref="TempMaxInsetShare"/> 就不扣）。</summary>
+    private (float Left, float Top, float Right, float Bottom) UsableInsets
+    {
+        get
+        {
+            var (left, top, right, bottom) = ViewInsets;
+            if (left + right > Size.X * TempMaxInsetShare)
+                (left, right) = (0f, 0f);
+            if (top + bottom > Size.Y * TempMaxInsetShare)
+                (top, bottom) = (0f, 0f);
+            return (left, top, right, bottom);
+        }
+    }
+
+    /// <summary>第 08-110 章：沒有被介面蓋住的區域的中心。</summary>
+    private Vector2 VisibleCenter
+    {
+        get
+        {
+            var (left, top, right, bottom) = UsableInsets;
+            return new Vector2((left + Size.X - right) * 0.5f, (top + Size.Y - bottom) * 0.5f);
+        }
+    }
+
+    /// <summary>第 08-110 章：沒有被介面蓋住的區域的大小。</summary>
+    private Vector2 VisibleSize
+    {
+        get
+        {
+            var (left, top, right, bottom) = UsableInsets;
+            return new Vector2(Size.X - left - right, Size.Y - top - bottom);
+        }
+    }
 
     public void FocusCell(DemoHexCell cell)
     {
@@ -427,7 +454,7 @@ public partial class DemoHexMap : Control
     {
         RememberView();
         // 大地圖的基準格可能比放得下的還大（基準至少 4 像素）：縮到真的整張放得進畫面。
-        FitWholeWorld();
+        FitWholeWorld(0.05f);
         QueueRedraw();
     }
 
@@ -435,14 +462,15 @@ public partial class DemoHexMap : Control
     /// 第 08-110 章：整張世界放進沒被介面蓋住的區域、置中（原本放進整個畫面，右邊壓在總覽底下）。
     /// 直接用版面算，不經過 <see cref="ViewLayout"/>（開新世界時在畫圖途中也要用）。
     /// </summary>
-    private void FitWholeWorld()
+    /// <param name="floor">最小縮放：按鈕照舊 0.05；開新世界的第一個鏡頭用滾輪能縮到的最遠（否則滾一下再滾回來會回不到原處）。</param>
+    private void FitWholeWorld(float floor)
     {
         var (baseStart, baseRadius) = Layout();
         var columns = World?.Columns ?? DemoHexWorld.SmallColumns;
         var rows = World?.Rows ?? DemoHexWorld.SmallRows;
         var visible = VisibleSize;
         var fit = Mathf.Min((visible.X - 56f) / (2f * columns), (visible.Y - 56f) / (2f * rows));
-        _zoom = Mathf.Min(1f, Mathf.Max(0.05f, fit / baseRadius));
+        _zoom = Mathf.Min(1f, Mathf.Max(floor, fit / baseRadius));
         // 世界中心（第 0 格與最後一格的中點）在畫面上的位置＝中心 + (基準 − 中心) × 縮放 + 平移；讓它落在可見區的中心。
         var middle = baseStart + new Vector2((columns - 1) * baseRadius, (rows - 1) * baseRadius);
         var screenCenter = Size * 0.5f;
@@ -476,7 +504,7 @@ public partial class DemoHexMap : Control
             _viewWorld = World;
             // 第 08-21 章：政治地圖一開始看整個世界（CK3）；舊地圖照舊拉近到看得清楚的大小。
             // 第 08-110 章：放進沒被介面蓋住的區域。
-            FitWholeWorld();
+            FitWholeWorld(ZoomLimits().Min);
         }
         var viewportCenter = Size * 0.5f;
         return (viewportCenter + (baseStart - viewportCenter) * _zoom + _pan,
