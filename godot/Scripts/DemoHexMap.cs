@@ -391,10 +391,26 @@ public partial class DemoHexMap : Control
     /// <summary>
     /// #89：把指定格移到地圖中央並標示外框（只改顯示用的平移，不改縮放、不改世界狀態）。
     /// </summary>
+    /// <summary>
+    /// 第 08-110 章：畫面被介面蓋住的邊（左側詳情、上方資訊列、右側總覽、下方功能列；像素）。
+    /// 看全世界、定位都以剩下的區域為準（原本以整個畫面為準，地圖一部分壓在右側總覽底下）。
+    /// </summary>
+    public (float Left, float Top, float Right, float Bottom) ViewInsets { get; set; }
+
+    /// <summary>第 08-110 章：沒有被介面蓋住的區域的中心。</summary>
+    private Vector2 VisibleCenter => new(
+        (ViewInsets.Left + Size.X - ViewInsets.Right) * 0.5f,
+        (ViewInsets.Top + Size.Y - ViewInsets.Bottom) * 0.5f);
+
+    /// <summary>第 08-110 章：沒有被介面蓋住的區域的大小（至少 160 像素，避免視窗太小時除以零）。</summary>
+    private Vector2 VisibleSize => new(
+        Math.Max(160f, Size.X - ViewInsets.Left - ViewInsets.Right),
+        Math.Max(160f, Size.Y - ViewInsets.Top - ViewInsets.Bottom));
+
     public void FocusCell(DemoHexCell cell)
     {
         RememberView();
-        _pan += Size * 0.5f - CellCenter(cell);
+        _pan += VisibleCenter - CellCenter(cell); // 第 08-110 章：置中在沒被介面蓋住的地方
         Highlight = (cell.Column, cell.Row);
         QueueRedraw();
     }
@@ -411,13 +427,26 @@ public partial class DemoHexMap : Control
     {
         RememberView();
         // 大地圖的基準格可能比放得下的還大（基準至少 4 像素）：縮到真的整張放得進畫面。
-        var (_, baseRadius) = Layout();
+        FitWholeWorld();
+        QueueRedraw();
+    }
+
+    /// <summary>
+    /// 第 08-110 章：整張世界放進沒被介面蓋住的區域、置中（原本放進整個畫面，右邊壓在總覽底下）。
+    /// 直接用版面算，不經過 <see cref="ViewLayout"/>（開新世界時在畫圖途中也要用）。
+    /// </summary>
+    private void FitWholeWorld()
+    {
+        var (baseStart, baseRadius) = Layout();
         var columns = World?.Columns ?? DemoHexWorld.SmallColumns;
         var rows = World?.Rows ?? DemoHexWorld.SmallRows;
-        var fit = Mathf.Min((Size.X - 56f) / (2f * columns), (Size.Y - 56f) / (2f * rows));
+        var visible = VisibleSize;
+        var fit = Mathf.Min((visible.X - 56f) / (2f * columns), (visible.Y - 56f) / (2f * rows));
         _zoom = Mathf.Min(1f, Mathf.Max(0.05f, fit / baseRadius));
-        _pan = Vector2.Zero;
-        QueueRedraw();
+        // 世界中心（第 0 格與最後一格的中點）在畫面上的位置＝中心 + (基準 − 中心) × 縮放 + 平移；讓它落在可見區的中心。
+        var middle = baseStart + new Vector2((columns - 1) * baseRadius, (rows - 1) * baseRadius);
+        var screenCenter = Size * 0.5f;
+        _pan = VisibleCenter - (screenCenter + (middle - screenCenter) * _zoom);
     }
 
     /// <summary>回到定位或看全世界之前的鏡頭。</summary>
@@ -446,8 +475,8 @@ public partial class DemoHexMap : Control
         {
             _viewWorld = World;
             // 第 08-21 章：政治地圖一開始看整個世界（CK3）；舊地圖照舊拉近到看得清楚的大小。
-            _zoom = 1f;
-            _pan = Vector2.Zero;
+            // 第 08-110 章：放進沒被介面蓋住的區域。
+            FitWholeWorld();
         }
         var viewportCenter = Size * 0.5f;
         return (viewportCenter + (baseStart - viewportCenter) * _zoom + _pan,

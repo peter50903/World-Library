@@ -1095,6 +1095,13 @@ public partial class ObserverRoot
         PlaceToolbarRow(frame);
         PlaceLetters(frame); // 第 08-18i 章
         PlaceConflictCards(frame); // 第 08-80 章
+        // 第 08-110 章：地圖知道哪些邊被介面蓋住，看全世界、定位都放在剩下的區域。
+        if (_hexMap is not null)
+            _hexMap.ViewInsets = (
+                _detailOpen ? frame.Detail.X + frame.Detail.Width : 0f,
+                frame.TopBar.Y + frame.TopBar.Height,
+                _rightView != RightView.None && frame.Console.Width > 0 ? size.X - frame.Console.X : 0f,
+                frame.Toolbar.Height > 0 ? size.Y - frame.Toolbar.Y : HudLayout.TempTimeHeight + HudLayout.TempMargin);
         _consoleToggle.SetPressedNoSignal(_rightView == RightView.Console);
         _outlinerToggle.SetPressedNoSignal(_rightView == RightView.Outliner);
         _chronicleToggle?.SetPressedNoSignal(_rightView == RightView.Chronicle);

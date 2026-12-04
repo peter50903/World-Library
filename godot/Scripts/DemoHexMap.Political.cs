@@ -760,7 +760,7 @@ public partial class DemoHexMap
         var (_, baseRadius) = Layout();
         _zoom = cellPx / 2f / baseRadius;
         _pan = Vector2.Zero;
-        _pan = Size * 0.5f - CellCenter(cell);
+        _pan = VisibleCenter - CellCenter(cell); // 第 08-110 章：置中在沒被介面蓋住的地方
         QueueRedraw();
     }
 
