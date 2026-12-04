@@ -284,7 +284,7 @@ public partial class ObserverRoot
             if (_hexMap.Highlight is not { } h || h.Column != settlement.Column || h.Row != settlement.Row)
                 Fail($"map highlight is not event #{e.EventId}'s settlement");
             if (_hexMap.Size.X > 0 && _hexMap.Size.Y > 0
-                && _hexMap.CellCenter(_world.Map.GetCell(settlement.Column, settlement.Row)).DistanceTo(_hexMap.Size * 0.5f) > 1f)
+                && _hexMap.CellCenter(_world.Map.GetCell(settlement.Column, settlement.Row)).DistanceTo(_hexMap.VisibleCenter) > 1f) // 第 08-110 章：置中在沒被介面蓋住的地方
                 Fail($"map is not centred on event #{e.EventId}'s settlement");
             if (!_cellInfo.Text.Contains($"聚落：{settlement.Name}", StringComparison.Ordinal))
                 Fail($"cell panel does not show event #{e.EventId}'s settlement");

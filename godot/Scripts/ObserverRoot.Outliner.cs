@@ -246,8 +246,8 @@ public partial class ObserverRoot
         if (settlement is null)
             return; // 清單比世界舊一拍（例如剛讀檔）時不做事。
         var cell = _world.Map.GetCell(settlement.Column, settlement.Row);
+        OnCellSelected(cell); // 第 08-110 章：先開詳情，定位才知道左邊被詳情蓋住
         _hexMap.FocusCell(cell);
-        OnCellSelected(cell);
     }
 
     /// <summary>
