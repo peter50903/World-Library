@@ -457,8 +457,11 @@ void fragment() {
 		// 第 08-99b 章：羊皮紙素材當底（一張貼 10 格），勢力色是乘上去的水彩（紙紋透出來），山、丘、樹叢蓋墨線圖案。
 		vec3 ptex = tex_notile(tex_paper, cell / 10.0);
 		ptex = mix(ptex, ptex * vec3(0.90, 0.96, 0.86), fmask * 0.35);
-		float pamount = (politics > 0.01 ? 1.0 : 0.0) * has_fill * (0.45 + 0.30 * pband);
-		pcol = mix(ptex, ptex * clamp(fill.rgb / max(luma(fill.rgb), 0.08), 0.0, 1.6) * 0.92, pamount);
+		// 第 08-113 章：水彩底只借紙的明暗（紙紋），不借紙的黃——原本藍、紫色系乘上黃紙變成土黃、灰綠，看起來像沒人管的地；
+		// 勢力色也濃一點（0.45→0.55），跟右側清單的色塊對得起來。
+		float pamount = (politics > 0.01 ? 1.0 : 0.0) * has_fill * (0.55 + 0.25 * pband);
+		vec3 pbase = mix(ptex, vec3(luma(ptex)), 0.75);
+		pcol = mix(ptex, pbase * clamp(fill.rgb / max(luma(fill.rgb), 0.08), 0.0, 1.6) * 0.92, pamount);
 		pcol *= paper_glyphs(cell);
 	} else {
 		vec3 pm = mountain_glyph(cell, 0.6);
