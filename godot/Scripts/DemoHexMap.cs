@@ -414,8 +414,8 @@ public partial class DemoHexMap : Control
         }
     }
 
-    /// <summary>第 08-110 章：沒有被介面蓋住的區域的中心。</summary>
-    private Vector2 VisibleCenter
+    /// <summary>第 08-110 章：沒有被介面蓋住的區域的中心（定位把目標放在這裡；冒煙測試也用它檢查）。</summary>
+    public Vector2 VisibleCenter
     {
         get
         {
