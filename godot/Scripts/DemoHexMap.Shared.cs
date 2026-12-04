@@ -54,6 +54,9 @@ public partial class DemoHexMap
 
     private int? _empire;
 
+    /// <summary>第 08-107 章：帝國的國運（0～100；帝國金邊的顏色、國名下的「國運鼎盛」看這個）。</summary>
+    public int EmpireFortune { get; set; }
+
     /// <summary>第 08-98 章：勢力的稱號（帝國、王國；其他＝null）。</summary>
     public string? RealmRank(int head) => Empire == head ? "帝國" : Kingdoms.Contains(head) ? "王國" : null;
 

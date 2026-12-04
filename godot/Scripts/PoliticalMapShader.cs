@@ -32,6 +32,9 @@ uniform float province_lines = 0.6;
 uniform int sel_province = -1;
 uniform int sel_group = -1;
 uniform int sel_nest = 0;
+// 第 08-109 章：帝國的勢力編號（-1＝沒有帝國）與國界的金色（顏色照國運：鼎盛亮金、穩固金、動搖青銅、衰微暗褐）。
+uniform int empire_group = -1;
+uniform vec4 empire_gold = vec4(0.98, 0.84, 0.36, 1.0);
 // 第 12-2j 章：世界時代的氛圍（黑暗時代長夜降臨、烈日偏暖、霜雪偏冷……）；a＝濃淡。
 uniform vec4 age_tint = vec4(1.0, 1.0, 1.0, 0.0);
 uniform float age_vignette = 0.0;
@@ -508,6 +511,13 @@ void fragment() {
 	float iw = clamp(cell_px * 0.035, 1.0, 2.4);
 	float inner = (1.0 - smoothstep(realm_w + iw - 0.5, realm_w + iw + 0.5, dg)) * (1.0 - gline) * has_fill * (1.0 - paper) * tex_ready;
 	col = mix(col, min(fill.rgb * 1.18 + 0.05, vec3(1.0)), inner * mix(0.45, 0.85, clamp(politics / 0.8, 0.0, 1.0)));
+	// 第 08-109 章：帝國的國界內側一道金邊（不用選也看得到；國運越低顏色越暗）。
+	if (empire_group > 0 && bg == empire_group && !sel) {
+		float ew = clamp(cell_px * 0.09, 1.6, 4.5);
+		float eband = (1.0 - smoothstep(realm_w + ew - 0.6, realm_w + ew + 0.6, dg)) * (1.0 - gline);
+		col = mix(col, empire_gold.rgb, eband * empire_gold.a * (1.0 - 0.35 * paper));
+		col = mix(col, empire_gold.rgb * 0.45, gline * empire_gold.a * 0.5);
+	}
 	if (sel) {
 		float gold_w = realm_w + 1.4;
 		float gd = (bg == sel_group && sel_group > 0) ? dg : dp;

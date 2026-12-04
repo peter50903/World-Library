@@ -100,6 +100,8 @@ public partial class DemoHexMap
         m.SetShaderParameter("sel_province", SelectedProvinceIndex());
         m.SetShaderParameter("sel_group", SelectedGroupIndex());
         m.SetShaderParameter("sel_nest", SelectedNestIndex()); // 第 08-31 章：選到的怪物地盤
+        m.SetShaderParameter("empire_group", EmpireGroupIndex()); // 第 08-109 章：帝國的金邊
+        m.SetShaderParameter("empire_gold", EmpireBorderColor(EmpireFortune));
         var (tint, vignette, shimmer) = AgeMood(WorldAge); // 第 12-2j 章：世界時代的氛圍
         m.SetShaderParameter("age_tint", tint);
         m.SetShaderParameter("age_vignette", vignette);
@@ -225,12 +227,14 @@ public partial class DemoHexMap
         foreach (var (settlement, color) in FaithStripes())
             Stripe(settlement, color);
         // 第 08-103a 章：征服戰爭的戰爭目標與打贏時一併割讓的聚落先畫淡斜紋（佔領的深斜紋接著畫，蓋在上面）。
+        // 第 08-109 章：獨立戰爭、內戰的叛軍首領與跟著起事的聚落也畫淡斜紋（叛軍旗的金色、紫色）。
         foreach (var front in _mode == Mode.Faith ? Array.Empty<WarFront>() : WarFronts)
         {
-            if (front.Score is not null)
-                Stripe(front.TargetSettlement, FrontColor(front, true), TempWarGoalStripeAlpha);
+            var goal = front.RebelColor ?? FrontColor(front, true);
+            if (front.Score is not null || front.RebelColor is not null)
+                Stripe(front.TargetSettlement, goal, TempWarGoalStripeAlpha);
             foreach (var ceded in front.Region)
-                Stripe(ceded, FrontColor(front, true), TempWarGoalStripeAlpha);
+                Stripe(ceded, goal, TempWarGoalStripeAlpha);
         }
         foreach (var front in _mode == Mode.Faith ? Array.Empty<WarFront>() : WarFronts)
         {
