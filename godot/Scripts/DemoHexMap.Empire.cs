@@ -88,4 +88,37 @@ public partial class DemoHexMap
         DrawColoredPolygon(crown, TempEmpireGold);
         DrawPolyline(crown.Append(crown[0]).ToArray(), TempEmpireOutline, 1f, true);
     }
+
+    // ── 第 08-109 章：帝國的金邊與國運 ─────────────────────────────────────
+
+    /// <summary>【TEMP】第 08-109 章：國運說法的金邊顏色（鼎盛、穩固、動搖、衰微）與國名下國運字的大小（國名的幾倍）。</summary>
+    private static readonly Color TempEmpirePeak = new(0.95f, 0.72f, 0.15f, 1f), TempEmpireSteady = new(0.88f, 0.66f, 0.20f, 0.95f),
+        TempEmpireShaken = new(0.66f, 0.46f, 0.22f, 0.9f), TempEmpireWaning = new(0.45f, 0.36f, 0.30f, 0.85f);
+
+    private const float TempEmpireMottoScale = 0.36f;
+
+    /// <summary>帝國在省份圖的勢力編號（勢力、地形模式；沒有帝國＝−1）。</summary>
+    private int EmpireGroupIndex()
+        => _mode is Mode.Realm or Mode.Terrain && Empire is { } head && _groupIndex.TryGetValue(head, out var i) ? i : -1;
+
+    /// <summary>金邊的顏色：照國運的說法（鼎盛 75、穩固 50、動搖 25）。</summary>
+    private static Color EmpireBorderColor(int fortune)
+        => fortune >= 75 ? TempEmpirePeak : fortune >= 50 ? TempEmpireSteady : fortune >= 25 ? TempEmpireShaken : TempEmpireWaning;
+
+    /// <summary>國名正下方一行小字「國運鼎盛」（顏色同金邊）。</summary>
+    private void DrawEmpireMotto(Font font, Vector2 origin, float cellPx, GroupLabel label, float px, float fade)
+    {
+        if (label.Positions.Length == 0)
+            return;
+        var center = label.Positions.Aggregate(Vector2.Zero, (a, b) => a + b) / label.Positions.Length;
+        var bottom = label.Positions.Max(p => p.Y);
+        var at = origin + new Vector2(center.X, bottom) * cellPx + new Vector2(0f, px * 0.95f);
+        var size = Math.Max(12, (int)(px * TempEmpireMottoScale));
+        var text = $"國運{WorldSimulation.Core.World.Demo.DemoUnification.FortuneTier(EmpireFortune)}";
+        var width = font.GetStringSize(text, HorizontalAlignment.Left, -1, size).X;
+        var color = EmpireBorderColor(EmpireFortune);
+        var pos = at - new Vector2(width / 2f, -size * 0.35f);
+        DrawStringOutline(font, pos, text, HorizontalAlignment.Left, -1, size, Math.Max(2, size / 5), new Color(TempEmpireOutline, 0.9f * fade));
+        DrawString(font, pos, text, HorizontalAlignment.Left, -1, size, new Color(color, fade));
+    }
 }

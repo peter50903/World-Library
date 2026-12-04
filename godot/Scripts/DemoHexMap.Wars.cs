@@ -420,7 +420,9 @@ public partial class DemoHexMap
                 || f.Status is { Stage: not DemoWarStage.Marching } st && st.ArmyAt.Column == column && st.ArmyAt.Row == row) // 第 08-46 章：被圍的其他聚落
             .Select(f => $"⚔ {f.Label}｜第 {f.Weeks} 週" + (f.Score is { } score ? $"｜{Stage(f)}｜戰爭分數 {score}" : "") // 第 08-22a 章
                 + $"｜兵力 {TokenCount(f.AttackerArmy)} 對 {TokenCount(f.DefenderArmy)}｜攻方死 {f.AttackerLosses}、守方死 {f.DefenderLosses}"
-                + (f.Region.Count > 0 ? $"｜打贏的話周圍 {f.Region.Count} 處聚落一併割讓（淡斜紋）" : "")) // 第 08-103a 章
+                + (f.Region.Count == 0 ? "" : f.RebelColor is not null
+                    ? $"｜叛軍連同 {f.Region.Count} 處聚落起事（淡斜紋）" // 第 08-109 章
+                    : $"｜打贏的話周圍 {f.Region.Count} 處聚落一併割讓（淡斜紋）")) // 第 08-103a 章
             .FirstOrDefault() ?? BattlefieldTip(column, row);
 
     /// <summary>第 08-46 章：戰況一句話。</summary>

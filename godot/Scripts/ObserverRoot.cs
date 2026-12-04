@@ -1580,6 +1580,7 @@ public partial class ObserverRoot : Control
         _hexMap.Battlefields = Battlefields(); // 第 08-46 章：野戰的戰場
         _hexMap.Kingdoms = _world.KingdomHeads().ToHashSet(); // 第 08-24 章：王國的名字寫「某某王國」
         _hexMap.Empire = _world.EmpireHead; // 第 08-98 章：帝國的名字寫「某某帝國」
+        _hexMap.EmpireFortune = _world.EmpireFortune; // 第 08-109 章：帝國金邊與國運
         Part("M_Trade");
         var dungeonCells = _world.Dungeons.Select(d => d.Cell).ToArray();
         if (!dungeonCells.SequenceEqual(_hexMap.Dungeons))
@@ -1802,7 +1803,10 @@ public partial class ObserverRoot : Control
                 fronts.Add(new WarFront(-s.VassalId, $"{SiteName(s.VassalId)}對{SiteName(s.LiegeId)}：{(s.Civil ? "內戰" : "獨立戰爭")}", liege, rebel, s.VassalId,
                     territory.RealmOf(s.LiegeId), territory.RealmOf(s.LiegeId), Math.Max(0L, RealmArmy(territory.RealmOf(s.LiegeId)) - rebels), rebels,
                     s.LoyalLosses, s.RebelLosses, Math.Max(0, week - s.StartWeek),
-                    s.Civil ? new Color(0.62f, 0.36f, 0.78f) : new Color(0.92f, 0.74f, 0.25f)));
+                    s.Civil ? new Color(0.62f, 0.36f, 0.78f) : new Color(0.92f, 0.74f, 0.25f))
+                {
+                    Region = s.Members.Where(m => m != s.VassalId).ToList() // 第 08-109 章：叛軍的聚落畫淡斜紋（混沌時代的分裂看得到）
+                });
             }
         return fronts;
     }

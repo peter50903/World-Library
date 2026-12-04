@@ -444,6 +444,8 @@ public partial class DemoHexMap
                     continue;
                 DrawGlyphCentered(font, at, label.Text[i].ToString(), size, ink, glow, outline);
             }
+            if (empire)
+                DrawEmpireMotto(font, origin, cellPx, label, px, fade); // 第 08-109 章：國名下寫國運
         }
     }
 

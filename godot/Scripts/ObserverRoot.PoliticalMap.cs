@@ -342,12 +342,31 @@ public partial class ObserverRoot
         if ((world.EmpireHead ?? DemoUnification.Hegemon(realmLands)) is { } lord && world.Sites.Settlements.FirstOrDefault(s => s.Id == lord) is { } throneSite)
         {
             _hexMap.Empire = lord;
+            _hexMap.EmpireFortune = world.EmpireHead is null ? 80 : world.EmpireFortune; // 第 08-109 章：沒有真的帝國就畫成穩固（看樣式用）
             GD.Print($"WORLD_SIM_MAP_SHOT: Empire={throneSite.Name} Real={world.EmpireHead is not null} Share={DemoUnification.SharePercent(realmLands, lord)}%");
-            _hexMap.ShowWholeWorld();
+            _hexMap.ZoomToCell(world.Map.GetCell(throneSite.Column, throneSite.Row), 14f); // 第 08-109 章：以帝都為中心遠看（金邊與國運）
             await Shot("24_empire_far");
             _hexMap.ZoomToCell(world.Map.GetCell(throneSite.Column, throneSite.Row), 30f);
             await Shot("25_empire_mid");
+            // 第 08-109 章：離帝都最遠的帝國聚落（多半在國界上），看金邊。
+            var throneCell = new DemoCellRef(throneSite.Column, throneSite.Row);
+            if (world.Sites.Settlements.Where(s => !s.IsRuin && _hexMap.Territory.RealmOf(s.Id) == lord)
+                    .OrderByDescending(s => DemoHexWorld.Distance(throneCell, new DemoCellRef(s.Column, s.Row))).ThenBy(s => s.Id).FirstOrDefault() is { } rim)
+            {
+                _hexMap.ZoomToCell(world.Map.GetCell(rim.Column, rim.Row), 20f);
+                await Shot("28_empire_border_mid");
+            }
         }
+        // 第 08-109 章：叛軍的聚落（獨立戰爭、內戰）畫叛軍旗色的淡斜紋——挑跟著起事最多的那場。
+        if (world.Realms().Struggles.Values.Where(s => s.Armed).OrderByDescending(s => s.Members.Count).ThenBy(s => s.VassalId).FirstOrDefault() is { } revolt
+            && world.Sites.Settlements.FirstOrDefault(s => s.Id == revolt.VassalId) is { } rebelSite)
+        {
+            GD.Print($"WORLD_SIM_MAP_SHOT: Rebels={rebelSite.Name} Members={revolt.Members.Count} Civil={revolt.Civil}");
+            _hexMap.ZoomToCell(world.Map.GetCell(rebelSite.Column, rebelSite.Row), 26f);
+            await Shot("27_rebels_mid");
+        }
+        else
+            GD.Print("WORLD_SIM_MAP_SHOT: Rebels=none");
         GD.Print("WORLD_SIM_MAP_SHOT_OK");
         GetTree().Quit();
     }
