@@ -513,10 +513,10 @@ void fragment() {
 	col = mix(col, min(fill.rgb * 1.18 + 0.05, vec3(1.0)), inner * mix(0.45, 0.85, clamp(politics / 0.8, 0.0, 1.0)));
 	// 第 08-109 章：帝國的國界內側一道金邊（不用選也看得到；國運越低顏色越暗）。
 	if (empire_group > 0 && bg == empire_group && !sel) {
-		float ew = clamp(cell_px * 0.09, 1.6, 4.5);
+		float ew = clamp(cell_px * 0.13, 2.2, 6.5);
 		float eband = (1.0 - smoothstep(realm_w + ew - 0.6, realm_w + ew + 0.6, dg)) * (1.0 - gline);
-		col = mix(col, empire_gold.rgb, eband * empire_gold.a * (1.0 - 0.35 * paper));
-		col = mix(col, empire_gold.rgb * 0.45, gline * empire_gold.a * 0.5);
+		col = mix(col, empire_gold.rgb, eband * empire_gold.a * (1.0 - 0.15 * paper));
+		col = mix(col, empire_gold.rgb * 0.40, gline * empire_gold.a * 0.65);
 	}
 	if (sel) {
 		float gold_w = realm_w + 1.4;

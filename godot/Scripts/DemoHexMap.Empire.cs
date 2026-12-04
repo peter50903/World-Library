@@ -92,8 +92,8 @@ public partial class DemoHexMap
     // ── 第 08-109 章：帝國的金邊與國運 ─────────────────────────────────────
 
     /// <summary>【TEMP】第 08-109 章：國運說法的金邊顏色（鼎盛、穩固、動搖、衰微）與國名下國運字的大小（國名的幾倍）。</summary>
-    private static readonly Color TempEmpirePeak = new(0.99f, 0.85f, 0.36f, 0.95f), TempEmpireSteady = new(0.93f, 0.75f, 0.30f, 0.9f),
-        TempEmpireShaken = new(0.72f, 0.52f, 0.28f, 0.8f), TempEmpireWaning = new(0.52f, 0.43f, 0.36f, 0.7f);
+    private static readonly Color TempEmpirePeak = new(0.95f, 0.72f, 0.15f, 1f), TempEmpireSteady = new(0.88f, 0.66f, 0.20f, 0.95f),
+        TempEmpireShaken = new(0.66f, 0.46f, 0.22f, 0.9f), TempEmpireWaning = new(0.45f, 0.36f, 0.30f, 0.85f);
 
     private const float TempEmpireMottoScale = 0.36f;
 
