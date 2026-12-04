@@ -104,6 +104,7 @@ public partial class ObserverRoot
                 System.IO.File.WriteAllText(System.IO.Path.Combine(dir, name + "_crop.thumb"), Thumb(image, 320, 200,
                     new Rect2I(image.GetWidth() / 2 - 160, image.GetHeight() / 2 - 100, 320, 200)));
             GD.Print($"WORLD_SIM_MAP_SHOT: {path} {image.GetWidth()}x{image.GetHeight()}");
+            GD.Print($"WORLD_SIM_MAP_VIEW: {name} map={_hexMap.Size} insets={_hexMap.ViewInsets} center={_hexMap.VisibleCenter}"); // 第 08-110a 章
         }
         _hexMap.ShowWholeWorld();
         await Shot("1_realms_far");

@@ -405,12 +405,9 @@ public partial class DemoHexMap : Control
             if (_viewInsets == value)
                 return;
             _viewInsets = value;
-            // 第 08-110a 章：鏡頭還停在「看全世界」（之後沒拖、沒縮放、沒定位）時，面板開關就重新放進新的範圍。
-            if (_wholeWorldView && World is not null && Size.X > 0f && Size.Y > 0f && ReferenceEquals(_viewWorld, World))
-            {
-                FitWholeWorld(_wholeWorldFloor);
+            // 第 08-110a 章：鏡頭還停在「看全世界」時，下一次畫圖會重新放進新的範圍（見 ViewLayout）。
+            if (_wholeWorldView)
                 QueueRedraw();
-            }
         }
     }
 
@@ -419,6 +416,9 @@ public partial class DemoHexMap : Control
     /// <summary>第 08-110a 章：鏡頭是不是還停在看全世界（拖、縮放、定位、回上一個位置都會清掉）。</summary>
     private bool _wholeWorldView;
     private float _wholeWorldFloor = 0.05f;
+
+    /// <summary>第 08-110a 章：上次看全世界時的畫面大小與被蓋住的四邊；變了（視窗改大小、面板開關）就重新放。</summary>
+    private (Vector2 Size, (float, float, float, float) Insets) _wholeWorldKey;
 
     /// <summary>【TEMP】第 08-110 章：介面蓋住超過這個比例（地圖還沒排好、視窗太小）就不扣，照整個畫面算。</summary>
     private const float TempMaxInsetShare = 0.6f;
@@ -501,6 +501,7 @@ public partial class DemoHexMap : Control
         _pan = VisibleCenter - (screenCenter + (middle - screenCenter) * _zoom);
         _wholeWorldView = true; // 第 08-110a 章
         _wholeWorldFloor = floor;
+        _wholeWorldKey = (Size, UsableInsets);
     }
 
     /// <summary>回到定位或看全世界之前的鏡頭。</summary>
@@ -533,6 +534,9 @@ public partial class DemoHexMap : Control
             // 第 08-110 章：放進沒被介面蓋住的區域。
             FitWholeWorld(ZoomLimits().Min);
         }
+        // 第 08-110a 章：還停在看全世界，但畫面大小或被蓋住的範圍變了（視窗剛排好、面板開關）——重新放進去。
+        else if (_wholeWorldView && World is not null && Size.X > 0f && Size.Y > 0f && _wholeWorldKey != (Size, UsableInsets))
+            FitWholeWorld(_wholeWorldFloor);
         var viewportCenter = Size * 0.5f;
         return (viewportCenter + (baseStart - viewportCenter) * _zoom + _pan,
             baseRadius * _zoom);

@@ -612,6 +612,7 @@ jobs:
           grep -q 'WORLD_SIM_MAP_SHOT_OK' /tmp/godot-mapshot.log
           ls -la /tmp/map-shots
           echo "::notice title=政治地圖截圖::$(grep -o 'WORLD_SIM_MAP_SHOT: Simulated.*' /tmp/godot-mapshot.log)"
+          echo "::notice title=截圖鏡頭::$(grep -o 'WORLD_SIM_MAP_VIEW: [12]_realms.*' /tmp/godot-mapshot.log | head -2 | tr '\n' ' ')"
           echo "::notice title=戰況截圖::$(grep -o 'WORLD_SIM_MAP_SHOT: War.*' /tmp/godot-mapshot.log | head -1)"
           echo "::notice title=遠征與獸潮截圖::$(grep -o 'WORLD_SIM_MAP_SHOT: Front.*' /tmp/godot-mapshot.log | head -1)"
           echo "::notice title=信仰模式截圖::$(grep -o 'WORLD_SIM_MAP_SHOT: Faiths.*' /tmp/godot-mapshot.log | head -1)"
