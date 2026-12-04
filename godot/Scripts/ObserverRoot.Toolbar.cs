@@ -11,6 +11,8 @@ namespace WorldSimulation.GodotClient;
 /// </summary>
 public partial class ObserverRoot
 {
+    /// <summary>【TEMP】第 08-112 章：勢力模式暫用的圖示（領土小圖示）。</summary>
+    private const string TempRealmModeIcon = "res://assets/px2/ic_stat_13.png";
     private const int TempToolButtonSize = 64; // TEMP：工具列與地圖模式圖示按鈕邊長
 
     private Button _mapTerrainButton = null!;
@@ -94,8 +96,10 @@ public partial class ObserverRoot
         _mapFaithButton.Pressed += () => SetMapMode(DemoHexMap.Mode.Faith);
         row.AddChild(_mapFaithButton);
         // 第 08-19 章：勢力模式。
-        _mapRealmButton = ToolButton("", "勢力",
+        // 第 08-112 章：原本沒有圖示只寫「勢力」兩字；暫用頂部列「勢力」的領土小圖示（px2/ic_stat_13），等正式的地圖模式圖示。
+        _mapRealmButton = ToolButton(TempRealmModeIcon, "勢力",
             "勢力模式：看誰統治哪裡（每個顏色一個勢力：國王連同歸附他的城鎮、村莊）");
+        _mapRealmButton.TextureFilter = TextureFilterEnum.Nearest; // 第 08-112 章：32 像素小圖放大，保持像素清楚
         _mapRealmButton.Pressed += () => SetMapMode(DemoHexMap.Mode.Realm);
         row.AddChild(_mapRealmButton);
         // 第 08-60 章：模式說明只在滑鼠移到按鈕上時出現（按鈕本身不再另外跳出系統提示，免得兩個框疊在一起）。
@@ -255,23 +259,48 @@ public partial class ObserverRoot
         _hexMap.MapMode = mode;
         _hexMap.FocusGroup = null;
         // 目前模式全亮，另一顆變暗（扁平圖示按鈕沒有按下底色）。
-        _mapTerrainButton.SelfModulate = mode == DemoHexMap.Mode.Terrain ? Colors.White : new Color(1, 1, 1, 0.5f);
-        _mapFoodButton.SelfModulate = mode == DemoHexMap.Mode.Food ? Colors.White : new Color(1, 1, 1, 0.5f);
-        if (_mapLineageButton is not null)
-            _mapLineageButton.SelfModulate = mode == DemoHexMap.Mode.Lineage ? Colors.White : new Color(1, 1, 1, 0.5f);
-        if (_mapKnowledgeButton is not null)
-            _mapKnowledgeButton.SelfModulate = mode == DemoHexMap.Mode.Knowledge ? Colors.White : new Color(1, 1, 1, 0.5f);
-        if (_mapCultureButton is not null)
-            _mapCultureButton.SelfModulate = mode == DemoHexMap.Mode.Culture ? Colors.White : new Color(1, 1, 1, 0.5f);
-        if (_mapFaithButton is not null)
-            _mapFaithButton.SelfModulate = mode == DemoHexMap.Mode.Faith ? Colors.White : new Color(1, 1, 1, 0.5f);
-        if (_mapRealmButton is not null)
-            _mapRealmButton.SelfModulate = mode == DemoHexMap.Mode.Realm ? Colors.White : new Color(1, 1, 1, 0.5f);
+        // 第 08-112 章：暗的一顆從半透明改成九成亮（原本在木板上幾乎看不見），目前模式另加金框（CK3 地圖模式列）。
+        MarkMapMode(_mapTerrainButton, mode == DemoHexMap.Mode.Terrain);
+        MarkMapMode(_mapFoodButton, mode == DemoHexMap.Mode.Food);
+        MarkMapMode(_mapLineageButton, mode == DemoHexMap.Mode.Lineage);
+        MarkMapMode(_mapKnowledgeButton, mode == DemoHexMap.Mode.Knowledge);
+        MarkMapMode(_mapCultureButton, mode == DemoHexMap.Mode.Culture);
+        MarkMapMode(_mapFaithButton, mode == DemoHexMap.Mode.Faith);
+        MarkMapMode(_mapRealmButton, mode == DemoHexMap.Mode.Realm);
         // 第 08-10a 章 V4：圖例跟著模式換（糧食狀況／知識）。
         if (_foodLegend is not null)
             _foodLegend.Text = LegendFor(mode);
         if (_foodLegend is not null)
             ApplyHudLayout();
+    }
+
+    /// <summary>【TEMP】第 08-112 章：沒選到的地圖模式圖示亮度（原 0.5 半透明）。</summary>
+    private static readonly Color TempMapModeIdle = new(0.82f, 0.80f, 0.76f, 0.9f);
+
+    private StyleBoxFlat? _mapModeFrame;
+
+    /// <summary>第 08-112 章：目前的地圖模式全亮、加金框；其他的稍暗、沒有框（扁平）。</summary>
+    private void MarkMapMode(Button? button, bool current)
+    {
+        if (button is null)
+            return;
+        _mapModeFrame ??= ArtAssets.Track(new StyleBoxFlat
+        {
+            BgColor = new Color(1f, 0.86f, 0.45f, 0.18f), BorderColor = new Color(0.98f, 0.80f, 0.35f),
+            BorderWidthLeft = 2, BorderWidthRight = 2, BorderWidthTop = 2, BorderWidthBottom = 2,
+            CornerRadiusTopLeft = 8, CornerRadiusTopRight = 8, CornerRadiusBottomLeft = 8, CornerRadiusBottomRight = 8
+        });
+        button.SelfModulate = current ? Colors.White : TempMapModeIdle;
+        if (button.Icon is null)
+            return; // 沒有圖示的按鈕照舊用一般按鈕底色
+        button.Flat = !current;
+        foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed", "focus" })
+        {
+            if (current)
+                button.AddThemeStyleboxOverride(state, _mapModeFrame);
+            else
+                button.RemoveThemeStyleboxOverride(state);
+        }
     }
 
     private void BuildToolbar(Control scenarioPage, Control savePage, Control devPage)
