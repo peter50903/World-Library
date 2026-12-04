@@ -70,7 +70,7 @@ public partial class ObserverRoot
     }
 
     /// <summary>【TEMP】截圖縮圖的 WebP 品質（0～1）：0.8 看得清材質，一張全圖縮圖約 3～4 則註記。</summary>
-    private const float TempThumbQuality = 0.8f;
+    private const float TempThumbQuality = 0.6f;
 
     /// <summary>【TEMP】截圖的種子與年數（大地圖）。</summary>
     private const ulong TempShotSeed = 7;
@@ -99,7 +99,11 @@ public partial class ObserverRoot
             var path = System.IO.Path.Combine(dir, name + ".png");
             image.SavePng(path);
             // CI 另存小縮圖（WebP、base64；第 08-59 章），轉成註記給讀不到 artifact 的工作階段看；近景另存畫面中央一塊原尺寸。
-            System.IO.File.WriteAllText(System.IO.Path.Combine(dir, name + ".thumb"), Thumb(image, 288, 180, null));
+            System.IO.File.WriteAllText(System.IO.Path.Combine(dir, name + ".thumb"), Thumb(image, 864, 540, null)); // 【實驗，不合併】
+            { int w = image.GetWidth(), h = image.GetHeight();
+              var top = new Rect2I(0, 0, w * 45 / 100, h * 9 / 100); var bar = new Rect2I(0, h * 86 / 100, w * 70 / 100, h * 14 / 100);
+              System.IO.File.WriteAllText(System.IO.Path.Combine(dir, name + "_uitop.thumb"), Thumb(image, top.Size.X, top.Size.Y, top));
+              System.IO.File.WriteAllText(System.IO.Path.Combine(dir, name + "_uibar.thumb"), Thumb(image, bar.Size.X, bar.Size.Y, bar)); }
             if (name.Contains("close", StringComparison.Ordinal) || name.Contains("mid", StringComparison.Ordinal)) // 第 08-26 章：中距離也另存一塊原尺寸
                 System.IO.File.WriteAllText(System.IO.Path.Combine(dir, name + "_crop.thumb"), Thumb(image, 320, 200,
                     new Rect2I(image.GetWidth() / 2 - 160, image.GetHeight() / 2 - 100, 320, 200)));
