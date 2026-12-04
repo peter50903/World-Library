@@ -761,6 +761,7 @@ public partial class DemoHexMap
         _zoom = cellPx / 2f / baseRadius;
         _pan = Vector2.Zero;
         _pan = VisibleCenter - CellCenter(cell); // 第 08-110 章：置中在沒被介面蓋住的地方
+        _wholeWorldView = false; // 第 08-110a 章
         QueueRedraw();
     }
 
