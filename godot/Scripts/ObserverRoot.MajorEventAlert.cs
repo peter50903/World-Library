@@ -30,11 +30,13 @@ public partial class ObserverRoot
 
     private void BuildMajorEventAlert(Container side)
     {
+        // 第 08-114 章（使用者 2026-12-05：「關不掉遇到重要事件停止的功能，我不需要這個功能」）：預設關閉。
+        // 重大事件改由信件與事件列提示（08-18i），播放不再因事件停下；開關只留在開發資訊給測試用。
         _autoPauseOnMajor = new CheckBox
         {
-            Text = "重大事件自動暫停（TEMP）",
-            ButtonPressed = true,
-            TooltipText = "播放中發生餓死、途中餓死、外移或建立新聚落時自動暫停並提示（TEMP 清單，待使用者裁決）"
+            Text = "重大事件自動暫停（開發測試用）",
+            ButtonPressed = false,
+            TooltipText = "預設關閉。打開時，播放中發生餓死、途中餓死、外移、建立新聚落或成為遺跡就自動暫停並提示。"
         };
         side.AddChild(_autoPauseOnMajor);
         _alertButton = new Button
@@ -198,6 +200,7 @@ public partial class ObserverRoot
             Fail("Core produced no major event within the smoke window.");
 
         InstallWorld(CreateTempWorld(TempScenario.Frontier), "重大事件提示冒煙測試");
+        _autoPauseOnMajor.ButtonPressed = true; // 第 08-114 章：預設關閉，測試時打開
         _speedPicker.Select(2);
         _speedPicker.EmitSignal(OptionButton.SignalName.ItemSelected, 2L);
         Press(_playButton);
@@ -233,6 +236,7 @@ public partial class ObserverRoot
             Fail($"event #{expectedId} was alerted twice (second alert #{secondId}).");
 
         // 換世界不殘留舊提示。
+        _autoPauseOnMajor.ButtonPressed = false;
         InstallWorld(CreateTempWorld(TempScenario.Normal), "冒煙測試結束");
         if (_alertButton.Visible || _alertEventId != 0)
             Fail("the old alert survived a world switch.");
